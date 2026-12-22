@@ -12,21 +12,32 @@ import java.net.CookiePolicy
 
 private const val BASE_URL = "https://artvault-backend-w0nl.onrender.com/"
 
-data class LoginRequest(val username: String, val password: String)
-data class RegisterRequest(val username: String, val email: String, val password: String)
+data class LoginRequest(val identity: String, val password: String)
+data class PaymentRegistrationRequest(
+    val username: String,
+    val email: String,
+    val password: String,
+    val upiTransactionId: String
+)
 data class AuthResponse(
     val message: String? = null,
     val username: String? = null,
     val role: String? = null,
     val userId: Long? = null
 )
+data class PaymentRegistrationResponse(
+    val message: String? = null,
+    val detail: String? = null
+)
 
 interface ArtVaultApi {
     @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): AuthResponse
 
-    @POST("api/auth/register")
-    suspend fun register(@Body request: RegisterRequest): AuthResponse
+    @POST("api/payments/request")
+    suspend fun requestMembershipRegistration(
+        @Body request: PaymentRegistrationRequest
+    ): PaymentRegistrationResponse
 
     @GET("api/auth/me")
     suspend fun currentUser(): AuthResponse
