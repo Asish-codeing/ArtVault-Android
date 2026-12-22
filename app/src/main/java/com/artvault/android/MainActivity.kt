@@ -6,7 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,8 +26,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -53,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artvault.android.data.ApiClient
 import com.artvault.android.data.LoginRequest
-import com.artvault.android.data.RegisterRequest
+import com.artvault.android.data.PaymentRegistrationRequest
 import kotlinx.coroutines.launch
 
 private val Ink = Color(0xFF10091F)
@@ -90,6 +87,7 @@ private fun ArtVaultApp() {
     Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
         when (screen) {
             "welcome" -> WelcomeScreen(
+                notice = status,
                 onLogin = { screen = "login" },
                 onRegister = { screen = "register" }
             )
@@ -97,21 +95,23 @@ private fun ArtVaultApp() {
                 register = false,
                 onBack = { screen = "welcome" },
                 onSuccess = { name -> username = name; screen = "home"; status = "Welcome back, $name!" },
+                onRegistrationSubmitted = { message -> status = message; screen = "welcome" },
                 onMessage = { status = it }
             )
             "register" -> AuthScreen(
                 register = true,
                 onBack = { screen = "welcome" },
-                onSuccess = { name -> username = name; screen = "home"; status = "Welcome to ArtVault, $name!" },
+                onSuccess = { name -> username = name; screen = "home"; status = "Welcome back, $name!" },
+                onRegistrationSubmitted = { message -> status = message; screen = "welcome" },
                 onMessage = { status = it }
             )
-            else -> MainDashboard(username = username, status = status, onNavigate = { screen = it })
+            else -> MainDashboard(username = username, status = status)
         }
     }
 }
 
 @Composable
-private fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit) {
+private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFF28164A), Ink, Color(0xFF090611))))
@@ -138,6 +138,10 @@ private fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit) {
                 OutlinedButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) {
                     Text("LOG IN")
                 }
+                if (notice.isNotBlank()) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(notice, color = Gold, fontSize = 13.sp)
+                }
             }
         }
         Spacer(Modifier.height(22.dp))
@@ -150,11 +154,14 @@ private fun AuthScreen(
     register: Boolean,
     onBack: () -> Unit,
     onSuccess: (String) -> Unit,
+    onRegistrationSubmitted: (String) -> Unit,
     onMessage: (String) -> Unit
 ) {
     var username by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var upiTransactionId by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -165,9 +172,13 @@ private fun AuthScreen(
         Text("ARTVAULT", color = Gold, fontSize = 13.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(14.dp))
         Text(if (register) "Join the community" else "Welcome back", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text(if (register) "Create your creator account." else "Sign in to continue your journey.", color = Muted)
+        Text(if (register) "Request your ₹20 membership." else "Sign in with your ArtVault username or email.", color = Muted)
         Spacer(Modifier.height(26.dp))
-        OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            value = username, onValueChange = { username = it },
+            label = { Text(if (register) "Choose username" else "Username or email") },
+            singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
         if (register) {
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -175,26 +186,69 @@ private fun AuthScreen(
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = password, onValueChange = { password = it },
-            label = { Text("Password") }, singleLine = true,
+            label = { Text("Password (8+ characters)") }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth()
         )
+        if (register) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = confirmPassword, onValueChange = { confirmPassword = it },
+                label = { Text("Confirm password") }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = upiTransactionId, onValueChange = { upiTransactionId = it },
+                label = { Text("₹20 UPI transaction ID") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+            Text("Your membership request is reviewed by an ArtVault admin before the account is activated.", color = Muted, fontSize = 12.sp)
+        }
         Spacer(Modifier.height(20.dp))
         Button(
             onClick = {
                 val cleanName = username.trim()
-                if (cleanName.isBlank() || password.isBlank() || (register && email.isBlank())) {
+                if (cleanName.isBlank() || password.isBlank() ||
+                    (register && (email.isBlank() || confirmPassword.isBlank() || upiTransactionId.isBlank()))) {
                     onMessage("Please complete all required fields.")
+                    return@Button
+                }
+                if (register && (cleanName.length < 3 || cleanName.length > 30)) {
+                    onMessage("Username must contain 3–30 characters.")
+                    return@Button
+                }
+                if (password.length < 8) {
+                    onMessage("Password must contain at least 8 characters.")
+                    return@Button
+                }
+                if (register && password != confirmPassword) {
+                    onMessage("Passwords do not match.")
+                    return@Button
+                }
+                if (register && upiTransactionId.trim().length < 4) {
+                    onMessage("Please enter a valid UPI transaction ID.")
                     return@Button
                 }
                 busy = true
                 scope.launch {
                     try {
-                        if (register) ApiClient.api.register(RegisterRequest(cleanName, email.trim(), password))
-                        else ApiClient.api.login(LoginRequest(cleanName, password))
-                        onSuccess(cleanName)
+                        if (register) {
+                            val result = ApiClient.api.requestMembershipRegistration(
+                                PaymentRegistrationRequest(cleanName, email.trim(), password, upiTransactionId.trim())
+                            )
+                            onRegistrationSubmitted(
+                                result.message ?: result.detail ?:
+                                "Membership request submitted. An admin must verify your ₹20 payment."
+                            )
+                        } else {
+                            val result = ApiClient.api.login(LoginRequest(cleanName, password))
+                            onSuccess(result.username ?: cleanName)
+                        }
                     } catch (e: Exception) {
-                        onMessage("Could not connect or sign in. Check the backend and account details, then try again.")
+                        onMessage("Request failed. Check your details and the ArtVault backend, then try again.")
                     } finally {
                         busy = false
                     }
@@ -205,7 +259,7 @@ private fun AuthScreen(
             colors = ButtonDefaults.buttonColors(containerColor = Violet)
         ) {
             if (busy) CircularProgressIndicator(modifier = Modifier.width(20.dp).height(20.dp), color = Color.White)
-            else Text(if (register) "CREATE ACCOUNT" else "LOG IN")
+            else Text(if (register) "SUBMIT MEMBERSHIP REQUEST" else "LOG IN")
         }
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("BACK") }
@@ -213,7 +267,7 @@ private fun AuthScreen(
 }
 
 @Composable
-private fun MainDashboard(username: String, status: String, onNavigate: (String) -> Unit) {
+private fun MainDashboard(username: String, status: String) {
     var selected by remember { mutableStateOf("Home") }
     Column(Modifier.fillMaxSize().background(Ink)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
@@ -255,7 +309,7 @@ private fun MainDashboard(username: String, status: String, onNavigate: (String)
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text("Preview build: community feeds, uploads, tasks and studio tools are not connected yet.", color = Gold, fontSize = 12.sp)
+            Text("Selected: $selected. Live artwork, uploads, tasks and studio tools are still being connected.", color = Gold, fontSize = 12.sp)
         }
         NavigationBar(containerColor = Panel) {
             val items = listOf(
@@ -269,7 +323,7 @@ private fun MainDashboard(username: String, status: String, onNavigate: (String)
                 NavigationBarItem(
                     selected = selected == route,
                     onClick = { selected = route },
-                    icon = { Icon(icon, contentDescription = label) },
+                    icon = { androidx.compose.material3.Icon(icon, contentDescription = label) },
                     label = { Text(label) }
                 )
             }
