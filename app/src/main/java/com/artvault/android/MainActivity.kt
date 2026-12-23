@@ -447,27 +447,30 @@ private fun AuthScreen(
                     Spacer(Modifier.height(6.dp))
                     Text("Pay ₹20 to the official ArtVault FamApp account, then enter the UPI transaction/reference ID below. Your account will be created only after an administrator verifies the payment.", color = Muted)
                     Spacer(Modifier.height(10.dp))
-                    Text("Pay to this FamApp mobile number:", color = Muted, fontSize = 12.sp)
-                    Text("9493950616", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("Scan the ArtVault FamApp QR or pay to this UPI ID:", color = Muted, fontSize = 12.sp)
+                    Text("9704576603@fam", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     val context = LocalContext.current
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = {
                                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("ArtVault payment mobile number", "9493950616"))
-                                Toast.makeText(context, "Number copied. Choose mobile-number payment in your UPI app and verify the payee name.", Toast.LENGTH_LONG).show()
+                                clipboard.setPrimaryClip(ClipData.newPlainText("ArtVault UPI ID", "9704576603@fam"))
+                                Toast.makeText(context, "ArtVault UPI ID copied", Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text("COPY NUMBER") }
+                        ) { Text("COPY UPI ID") }
                         Button(
                             onClick = {
-                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("ArtVault payment mobile number", "9493950616"))
-                                Toast.makeText(context, "Number copied. Open your UPI app, choose pay by mobile number, enter ₹20, and verify the payee name before paying.", Toast.LENGTH_LONG).show()
+                                val paymentUri = Uri.parse("upi://pay?pa=9704576603%40fam&pn=Asish%20Babu&am=20.00&cu=INR&tn=ArtVault%20registration")
+                                try {
+                                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, paymentUri), "Pay ArtVault ₹20"))
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "No UPI app found. Scan the ArtVault QR or copy the UPI ID.", Toast.LENGTH_LONG).show()
+                                }
                             },
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = Violet)
-                        ) { Text("COPY NUMBER & PAY ₹20") }
+                        ) { Text("PAY ₹20 NOW") }
                     }
                     Text("After paying, enter the UPI transaction/reference ID below. Your account is created only after an administrator verifies the payment.", color = Color(0xFFFFC078), fontSize = 12.sp)
                 }
@@ -1066,12 +1069,11 @@ private fun FreeFireTournamentScreen(isAdmin: Boolean) {
                 Column(Modifier.padding(14.dp)) {
                     Text("TOURNAMENT ENTRY PAYMENT", color = fire, fontWeight = FontWeight.Bold)
                     Text("₹30 × 4 players = ₹120", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Pay ₹120 to mobile number 9493950616 using the mobile-number option in your UPI app. Verify the payee name before paying; admin verifies the payment manually.", color = Muted, fontSize = 12.sp)
+                    Text("Scan the ArtVault FamApp QR or pay ₹120 to 9704576603@fam. Verify the payee name Asish Babu; admin verifies payment manually.", color = Muted, fontSize = 12.sp)
                     Button(onClick = {
-                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("ArtVault payment mobile number", "9493950616"))
-                        message = "Mobile number copied. Open your UPI app, choose pay by mobile number, enter ₹120, and verify the payee name before paying."
-                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = fire)) { Text("COPY NUMBER & PAY ₹120") }
+                        val uri = Uri.parse("upi://pay?pa=9704576603%40fam&pn=Asish%20Babu&am=120.00&cu=INR&tn=Free%20Fire%20Tournament")
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) { message = "No UPI app found. Scan the ArtVault QR or copy UPI ID 9704576603@fam." }
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = fire)) { Text("PAY ₹120") }
                 }
             }
             OutlinedTextField(transaction, { transaction = it }, label = { Text("UPI transaction ID / reference") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
