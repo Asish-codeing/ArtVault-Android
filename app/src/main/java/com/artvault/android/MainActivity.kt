@@ -362,7 +362,7 @@ private fun AuthScreen(
 
 
 @Composable
-private fun MangaStudio() {
+private fun MangaStudio(onSaved: () -> Unit = {}) {
     val context = LocalContext.current
     var strokes by remember { mutableStateOf<List<MangaStroke>>(emptyList()) }
     var redoStrokes by remember { mutableStateOf<List<MangaStroke>>(emptyList()) }
@@ -448,6 +448,7 @@ private fun MangaStudio() {
                         resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
                     }
                     message = "Saved to Pictures/ArtVault in your phone gallery!"
+                    onSaved()
                 } catch (e: Exception) {
                     resolver.delete(uri, null, null)
                     throw e
