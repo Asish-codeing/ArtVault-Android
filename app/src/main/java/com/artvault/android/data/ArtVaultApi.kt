@@ -36,6 +36,12 @@ data class AuthResponse(
     val userId: Long? = null
 )
 data class PaymentRegistrationResponse(val message: String? = null, val detail: String? = null)
+data class PaymentRequestSubmission(
+    val username: String,
+    val email: String,
+    val password: String,
+    val upiTransactionId: String
+)
 data class Drawing(
     val id: Long,
     val title: String,
@@ -88,8 +94,9 @@ interface ArtVaultApi {
     @GET("api/auth/me")
     suspend fun currentUser(): AuthResponse
 
-    @POST("api/auth/register")
-    suspend fun register(@Body request: RegisterRequest): AuthResponse
+    // Registration is not created here; the account is created only after admin payment approval.
+    @POST("api/payments/request")
+    suspend fun submitPaymentRequest(@Body request: PaymentRequestSubmission): PaymentRequestItem
 
     @GET("api/drawings")
     suspend fun drawings(): List<Drawing>
