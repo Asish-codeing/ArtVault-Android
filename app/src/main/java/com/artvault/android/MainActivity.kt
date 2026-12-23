@@ -242,8 +242,30 @@ private fun AuthScreen(
                 label = { Text("₹20 UPI transaction ID") }, singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            Spacer(Modifier.height(14.dp))
+            Text("STEP 1 · PAY ₹20", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Spacer(Modifier.height(8.dp))
-            Text("Your membership request is reviewed by an ArtVault admin before the account is activated.", color = Muted, fontSize = 12.sp)
+            Card(
+                modifier = Modifier.fillMaxWidth().border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    AsyncImage(
+                        model = "https://raw.githubusercontent.com/Asish-codeing/ArtVault/main/famapp-qr.png",
+                        contentDescription = "Official ArtVault membership payment QR code",
+                        modifier = Modifier.size(230.dp)
+                    )
+                    Text("Scan the original ArtVault QR code using your UPI app.", color = Color(0xFF241A35), fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("STEP 2 · ENTER THE UPI TRANSACTION ID", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Spacer(Modifier.height(6.dp))
+            Text("After paying ₹20, enter the transaction reference above. Your membership stays pending until an ArtVault admin verifies the payment.", color = Muted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(20.dp))
         Button(
