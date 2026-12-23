@@ -677,6 +677,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     var drawings by remember { mutableStateOf<List<Drawing>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
+    var awardingTasks by remember { mutableStateOf<Set<String>>(emptySet()) }
     var artworkTitle by remember { mutableStateOf("") }
     var artworkDescription by remember { mutableStateOf("") }
     var selectedImage by remember { mutableStateOf<Uri?>(null) }
@@ -705,6 +706,25 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             } finally { loading = false }
         }
     }
+    fun awardChallenge(taskKey: String) {
+        if (taskKey in awardingTasks) return
+        awardingTasks = awardingTasks + taskKey
+        scope.launch {
+            try {
+                val progress = ApiClient.api.myChallengeProgress()
+                if (taskKey !in progress.completedTaskKeys) {
+                    val result = ApiClient.api.completeChallenge(
+                        com.artvault.android.data.ChallengeCompleteRequest(taskKey)
+                    )
+                    notice = "Challenge completed! +${result.xpAwarded} XP awarded automatically."
+                }
+            } catch (e: Exception) {
+                notice = "Task completed, but XP could not sync. Open Tasks and refresh."
+            } finally {
+                awardingTasks = awardingTasks - taskKey
+            }
+        }
+    }
     fun refreshPaymentRequests() {
         if (!role.equals("ADMIN", ignoreCase = true)) return
         scope.launch {
@@ -719,7 +739,13 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             catch (e: Exception) { notice = "Admin user list could not be loaded. Please check the admin session." }
         }
     }
-    LaunchedEffect(Unit) { refreshArtwork() }
+    LaunchedEffect(Unit) { refreshArtwork() }    LaunchedEffect(selected, drawings, loading) {
+        if (selected == "Explore" && !loading &&
+            drawings.map { it.artistUsername }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.size >= 3
+        ) {
+            awardChallenge("explore-community")
+        }
+    }
     LaunchedEffect(role) { refreshPaymentRequests(); refreshAdminUsers() }
 
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1B1032), Ink, Color(0xFF080611))))) {
@@ -815,6 +841,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                         selectedImage = null
                                         drawings = ApiClient.api.drawings()
                                         notice = "Artwork uploaded successfully!"
+                                        awardChallenge("publish-artwork")
                                     } catch (e: Exception) {
                                         notice = "Upload failed. Check the image and your connection, then try again."
                                     } finally { uploading = false }
@@ -904,7 +931,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     TaskBoard(username = username)
                 }
                 "Studio" -> {
-                    MangaStudio()
+                    MangaStudio(onSaved = { awardChallenge("create-manga") })
                 }
                 "Profile" -> {
                     Spacer(Modifier.height(18.dp))
