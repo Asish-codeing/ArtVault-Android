@@ -72,6 +72,8 @@ import kotlinx.coroutines.launch
 import okhttp3.MultipartBody
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
+import retrofit2.HttpException
+import java.io.IOException
 
 private val Ink = Color(0xFF10091F)
 private val Panel = Color(0xFF211638)
@@ -268,8 +270,14 @@ private fun AuthScreen(
                             val result = ApiClient.api.login(LoginRequest(cleanName, password))
                             onSuccess(result.username ?: cleanName, result.role ?: "USER")
                         }
+                    } catch (e: HttpException) {
+                        val serverMessage = e.response()?.errorBody()?.string()?.take(240)
+                        onMessage(serverMessage?.takeIf { it.isNotBlank() }
+                            ?: "Server returned HTTP ${e.code()}. Please check your login details.")
+                    } catch (e: IOException) {
+                        onMessage("Connection timed out. The ArtVault server may be waking up. Please wait a moment and try again.")
                     } catch (e: Exception) {
-                        onMessage("Request failed. Check your details and the ArtVault backend, then try again.")
+                        onMessage(e.message?.take(180) ?: "Login failed. Please try again.")
                     } finally {
                         busy = false
                     }
@@ -279,8 +287,11 @@ private fun AuthScreen(
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Violet)
         ) {
-            if (busy) CircularProgressIndicator(modifier = Modifier.width(20.dp).height(20.dp), color = Color.White)
-            else Text(if (register) "SUBMIT MEMBERSHIP REQUEST" else "LOG IN")
+            if (busy) {
+                CircularProgressIndicator(modifier = Modifier.width(20.dp).height(20.dp), color = Color.White)
+                Spacer(Modifier.width(10.dp))
+                Text(if (register) "SUBMITTING..." else "CONNECTING TO SERVER...")
+            } else Text(if (register) "SUBMIT MEMBERSHIP REQUEST" else "LOG IN")
         }
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("BACK") }
