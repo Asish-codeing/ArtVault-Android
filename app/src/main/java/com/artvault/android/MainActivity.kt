@@ -120,7 +120,7 @@ private fun ArtVaultApp() {
             "register" -> AuthScreen(
                 register = true,
                 onBack = { screen = "welcome" },
-                onSuccess = { name -> username = name; screen = "home"; status = "Welcome back, $name!" },
+                onSuccess = { name, role -> username = name; accountRole = role; screen = "home"; status = "Welcome back, $name!" },
                 onRegistrationSubmitted = { message -> status = message; screen = "welcome" },
                 onMessage = { status = it }
             )
