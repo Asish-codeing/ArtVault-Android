@@ -23,7 +23,27 @@ import org.json.JSONObject
 
 private const val BASE_URL = "https://artvault-backend-w0nl.onrender.com/"
 
-data class LoginRequest(val identity: String, val password: String)
+data class FreeFireRegistrationRequest(
+    val leaderGameName: String,
+    val leaderEmail: String,
+    val memberTwoId: String,
+    val memberThreeId: String,
+    val memberFourId: String,
+    val upiTransactionId: String
+)
+data class FreeFireRegistration(
+    val id: Long,
+    val leaderGameName: String,
+    val leaderEmail: String,
+    val memberTwoId: String,
+    val memberThreeId: String,
+    val memberFourId: String,
+    val amount: Double? = null,
+    val upiTransactionId: String,
+    val status: String,
+    val submittedAt: String? = null
+)
+\ndata class LoginRequest(val identity: String, val password: String)
 data class RegisterRequest(
     val username: String,
     val email: String,
@@ -96,7 +116,7 @@ data class ChallengeCompleteResponse(val taskKey: String? = null, val xpAwarded:
 data class LeaderboardEntry(val userId: Long, val username: String, val totalXp: Int, val completedChallenges: Int)
 
 interface ArtVaultApi {
-    @POST("api/auth/login")
+    @POST("api/tournaments/freefire/register")\n    suspend fun registerFreeFireTeam(@Body request: FreeFireRegistrationRequest): FreeFireRegistration\n\n    @GET("api/tournaments/freefire/admin/registrations")\n    suspend fun freeFireRegistrations(): List<FreeFireRegistration>\n\n    @POST("api/tournaments/freefire/admin/{id}/approve")\n    suspend fun approveFreeFireTeam(@retrofit2.http.Path("id") id: Long): FreeFireRegistration\n\n    @POST("api/tournaments/freefire/admin/{id}/reject")\n    suspend fun rejectFreeFireTeam(@retrofit2.http.Path("id") id: Long): FreeFireRegistration\n\n    @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): AuthResponse
 
     @POST("api/auth/logout")
