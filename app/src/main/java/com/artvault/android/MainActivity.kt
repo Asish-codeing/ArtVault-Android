@@ -504,19 +504,35 @@ private fun MangaStudio() {
 }
 @Composable
 private fun TaskBoard(username: String) {
-    val context = LocalContext.current
-    val preferences = remember(username) {
-        context.getSharedPreferences("artvault_tasks_$username", android.content.Context.MODE_PRIVATE)
-    }
     val tasks = listOf(
-        Triple("Explore the community", "Open Explore Art and discover 3 artists.", 25),
-        Triple("Create something new", "Draw a manga page in Manga Studio and save it.", 50),
-        Triple("Share your creativity", "Publish an original artwork in My Gallery.", 50)
+        Triple("explore-community", "Explore the community", "Open Explore Art and discover 3 artists.", 25),
+        Triple("create-manga", "Create something new", "Draw a manga page in Manga Studio and save it.", 50),
+        Triple("publish-artwork", "Share your creativity", "Publish an original artwork in My Gallery.", 50)
     )
-    var completed by remember(username) {
-        mutableStateOf(preferences.getStringSet("completed", emptySet())?.toSet() ?: emptySet())
+    val scope = rememberCoroutineScope()
+    var completed by remember(username) { mutableStateOf<Set<String>>(emptySet()) }
+    var xp by remember(username) { mutableStateOf(0) }
+    var leaderboard by remember(username) { mutableStateOf<List<com.artvault.android.data.LeaderboardEntry>>(emptyList()) }
+    var loading by remember(username) { mutableStateOf(true) }
+    var busyTask by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("Loading your ArtVault progress…") }
+
+    fun refresh() {
+        scope.launch {
+            loading = true
+            try {
+                val progress = ApiClient.api.myChallengeProgress()
+                completed = progress.completedTaskKeys.toSet()
+                xp = progress.totalXp
+                leaderboard = ApiClient.api.challengeLeaderboard()
+                notice = "Your progress is synced with the ArtVault server."
+            } catch (e: Exception) {
+                notice = "Could not sync progress. Please check your login session and try again."
+            } finally { loading = false }
+        }
     }
-    val xp = tasks.filter { it.first in completed }.sumOf { it.third }
+    LaunchedEffect(username) { refresh() }
+
     Column {
         Spacer(Modifier.height(18.dp))
         Text("TASKS & XP", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -534,7 +550,7 @@ private fun TaskBoard(username: String) {
         }
         Spacer(Modifier.height(18.dp))
         Text("COMMUNITY CHALLENGES", color = Gold, fontWeight = FontWeight.Bold)
-        Text("Complete these starter goals to build your creator streak.", color = Muted, fontSize = 12.sp)
+        Text("Complete a challenge once to earn server-recorded XP.", color = Muted, fontSize = 12.sp)
         tasks.forEach { task ->
             val isDone = task.first in completed
             Card(
@@ -551,22 +567,65 @@ private fun TaskBoard(username: String) {
                 ) {
                     Checkbox(
                         checked = isDone,
+                        enabled = !isDone && busyTask.isEmpty(),
                         onCheckedChange = { checked ->
-                            val updated = if (checked) completed + task.first else completed - task.first
-                            completed = updated
-                            preferences.edit().putStringSet("completed", updated).apply()
+                            if (checked && !isDone) {
+                                busyTask = task.first
+                                scope.launch {
+                                    try {
+                                        val result = ApiClient.api.completeChallenge(
+                                            com.artvault.android.data.ChallengeCompleteRequest(task.first)
+                                        )
+                                        completed = completed + task.first
+                                        xp = result.totalXp
+                                        leaderboard = ApiClient.api.challengeLeaderboard()
+                                        notice = "Challenge completed! +${result.xpAwarded} XP"
+                                    } catch (e: Exception) {
+                                        notice = "Challenge could not be saved. Please try again."
+                                    } finally { busyTask = "" }
+                                }
+                            }
                         }
                     )
                     Column(Modifier.weight(1f).padding(start = 6.dp)) {
-                        Text(task.first, fontWeight = FontWeight.SemiBold)
-                        Text(task.second, color = Muted, fontSize = 12.sp)
+                        Text(task.second, fontWeight = FontWeight.SemiBold)
+                        Text(task.third, color = Muted, fontSize = 12.sp)
                     }
-                    Text("+${task.third} XP", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(if (busyTask == task.first) "…" else "+${task.fourth} XP",
+                        color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("Progress is saved on this device for this account. Shared leaderboards and server-synced XP are not connected yet.", color = Muted, fontSize = 11.sp)
+        Text(notice, color = Muted, fontSize = 11.sp)
+        OutlinedButton(onClick = { refresh() }, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
+            Text(if (loading) "SYNCING…" else "REFRESH XP & LEADERBOARD")
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("CREATOR LEADERBOARD", color = Gold, fontWeight = FontWeight.Bold)
+        if (leaderboard.isEmpty()) {
+            Text("No creator scores yet. Complete a challenge to appear here.", color = Muted, fontSize = 12.sp)
+        } else {
+            leaderboard.take(20).forEachIndexed { index, entry ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    colors = CardDefaults.cardColors(containerColor = Panel),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text("#${index + 1}  ${entry.username}", fontWeight = FontWeight.SemiBold)
+                            Text("${entry.completedChallenges} challenges", color = Muted, fontSize = 11.sp)
+                        }
+                        Text("${entry.totalXp} XP", color = Gold, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
     }
 }
 
