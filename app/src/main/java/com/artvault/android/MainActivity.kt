@@ -494,7 +494,7 @@ private fun MangaStudio() {
             OutlinedButton(onClick={if(strokes.isNotEmpty())strokes=strokes.dropLast(1);message="Last stroke undone."},modifier=Modifier.weight(1f)){Text("UNDO")}
             OutlinedButton(onClick={strokes=emptyList();activePoints=emptyList();message="Page cleared."},modifier=Modifier.weight(1f)){Text("CLEAR PAGE")}
         }
-        Button(onClick={saveArtwork},enabled=!saving,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Violet)){
+        Button(onClick={saveArtwork()},enabled=!saving,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Violet)){
             if(saving)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White)else Text("SAVE TO PHONE GALLERY · PNG")
         }
         Text(message,color=Muted,fontSize=12.sp)
