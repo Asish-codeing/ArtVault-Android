@@ -26,8 +26,7 @@ jobs:
 
       - name: Build installable debug APK
         run: |
-          chmod +x ./gradlew
-          ./gradlew assembleDebug
+          gradle assembleDebug
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
