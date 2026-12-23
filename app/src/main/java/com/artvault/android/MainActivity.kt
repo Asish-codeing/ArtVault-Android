@@ -105,6 +105,12 @@ private val Ink = Color(0xFF10091F)
 private val Panel = Color(0xFF211638)
 private val Violet = Color(0xFF9A70FF)
 private val Gold = Color(0xFFFFC66D)
+private val HomeCyan = Color(0xFF55D6FF)
+private val ExploreBlue = Color(0xFF65A8FF)
+private val GalleryAmber = Color(0xFFFFB84D)
+private val TaskGreen = Color(0xFF53D6A0)
+private val StudioPink = Color(0xFFFF79C6)
+private val ProfileLilac = Color(0xFFB9A0FF)
 private val Muted = Color(0xFFB9ADC9)
 
 private data class MangaStroke(
@@ -489,7 +495,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("MANGA STUDIO", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text("MANGA STUDIO", color = StudioPink, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text("A touch-friendly manga sketchpad. Draw directly on the page.", color = Muted, fontSize = 13.sp)
         Text("PAGE LAYOUT", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -598,10 +604,10 @@ private fun TaskBoard(username: String) {
 
     Column {
         Spacer(Modifier.height(18.dp))
-        Text("TASKS & XP", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text("TASKS & XP", color = TaskGreen, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Spacer(Modifier.height(8.dp))
         Card(
-            modifier = Modifier.fillMaxWidth().border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
+            modifier = Modifier.fillMaxWidth().border(1.dp, TaskGreen.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
             colors = CardDefaults.cardColors(containerColor = Panel),
             shape = RoundedCornerShape(18.dp)
         ) {
@@ -642,7 +648,7 @@ private fun TaskBoard(username: String) {
                 ) {
                     Text(
                         if (isDone) "DONE" else "○",
-                        color = if (isDone) Gold else Muted,
+                        color = if (isDone) TaskGreen else Muted,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -652,7 +658,7 @@ private fun TaskBoard(username: String) {
                     }
                     Text(
                         if (busyTask == task.first) "AWARDING..." else if (isDone) "EARNED" else "+${xpRewards[task.first] ?: 0} XP",
-                        color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp
+                        color = if (isDone) TaskGreen else Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp
                     )
                 }
             }
@@ -794,14 +800,14 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             when (selected) {
                 "Home" -> {
                     Spacer(Modifier.height(22.dp))
-                    Card(modifier = Modifier.graphicsLayer { rotationX = heroTilt; translationY = -heroFloat; cameraDistance = 22f * density }.shadow(26.dp, RoundedCornerShape(22.dp)).border(1.dp, Violet.copy(alpha = 0.55f), RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                    Card(modifier = Modifier.graphicsLayer { rotationX = heroTilt; translationY = -heroFloat; cameraDistance = 22f * density }.shadow(26.dp, RoundedCornerShape(22.dp)).border(1.dp, HomeCyan.copy(alpha = 0.55f), RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                         Column(Modifier.padding(20.dp)) {
                             Text("Your creative journey", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             Text("Explore artwork shared by the community and build your own gallery.", color = Muted)
                             Spacer(Modifier.height(16.dp))
                             Button(onClick = { selected = "Explore"; refreshArtwork() },
-                                colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("EXPLORE ART") }
+                                colors = ButtonDefaults.buttonColors(containerColor = ExploreBlue)) { Text("EXPLORE ART") }
                         }
                     }
                     Spacer(Modifier.height(18.dp))
@@ -812,14 +818,15 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         Triple("Tasks & XP", "Community challenges and rankings", "Tasks"),
                         Triple("Manga Studio", "Your manga creation workspace", "Studio")
                     ).forEach { item ->
+                        val workspaceAccent = when (item.third) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; else -> StudioPink }
                         Card(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer { rotationX = 1.2f; cameraDistance = 24f * density }.shadow(14.dp, RoundedCornerShape(16.dp)).border(1.dp, Violet.copy(alpha = 0.16f), RoundedCornerShape(16.dp)),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer { rotationX = 1.2f; cameraDistance = 24f * density }.shadow(14.dp, RoundedCornerShape(16.dp)).border(1.dp, workspaceAccent.copy(alpha = 0.48f), RoundedCornerShape(16.dp)),
                             colors = CardDefaults.cardColors(containerColor = Panel),
                             shape = RoundedCornerShape(16.dp),
                             onClick = { selected = item.third }
                         ) {
                             Column(Modifier.padding(16.dp)) {
-                                Text(item.first, fontWeight = FontWeight.SemiBold)
+                                Text(item.first, color = workspaceAccent, fontWeight = FontWeight.Bold)
                                 Text(item.second, color = Muted, fontSize = 13.sp)
                             }
                         }
@@ -828,7 +835,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 "Explore", "Gallery" -> {
                     Spacer(Modifier.height(18.dp))
                     Text(if (selected == "Explore") "COMMUNITY ARTWORK" else "MY GALLERY",
-                        color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        color = if (selected == "Explore") ExploreBlue else GalleryAmber, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Spacer(Modifier.height(10.dp))
                     if (selected == "Gallery") {
                         OutlinedTextField(
@@ -971,7 +978,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 }
                 "Profile" -> {
                     Spacer(Modifier.height(18.dp))
-                    Text("MY PROFILE", color = Gold, fontWeight = FontWeight.Bold)
+                    Text("MY PROFILE", color = ProfileLilac, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Text("Username: $username", color = Muted)
                     Text("Account role: $role", color = Muted)
@@ -1064,7 +1071,12 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         if (route == "Explore" || route == "Gallery") refreshArtwork()
                     },
                     icon = { androidx.compose.material3.Icon(icon, contentDescription = label) },
-                    label = { Text(label) }
+                    label = { Text(label) },
+                    colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                        selectedIconColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Profile" -> ProfileLilac; else -> HomeCyan },
+                        selectedTextColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Profile" -> ProfileLilac; else -> HomeCyan },
+                        indicatorColor = when (route) { "Explore" -> ExploreBlue.copy(alpha = 0.16f); "Gallery" -> GalleryAmber.copy(alpha = 0.16f); "Tasks" -> TaskGreen.copy(alpha = 0.16f); "Profile" -> ProfileLilac.copy(alpha = 0.16f); else -> HomeCyan.copy(alpha = 0.16f) }
+                    )
                 )
             }
         }
