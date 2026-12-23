@@ -539,9 +539,10 @@ private fun TaskBoard(username: String) {
         Triple("create-manga", "Create something new", "Draw a manga page in Manga Studio and save it."),
         Triple("publish-artwork", "Share your creativity", "Publish an original artwork in My Gallery."),
         Triple("comment-artwork", "Support another artist", "Post a thoughtful comment on an artwork."),
-        Triple("view-artwork", "Discover an artwork", "Open an artwork using the VIEW ART option.")
+        Triple("view-artwork", "Discover an artwork", "Open an artwork using the VIEW ART option."),
+        Triple("publish-two-artworks", "Build your art collection", "Publish at least 2 original artworks to your gallery.")
     )
-    val xpRewards = mapOf("explore-community" to 25, "create-manga" to 50, "publish-artwork" to 50, "comment-artwork" to 25, "view-artwork" to 10)
+    val xpRewards = mapOf("explore-community" to 25, "create-manga" to 50, "publish-artwork" to 50, "comment-artwork" to 25, "view-artwork" to 10, "publish-two-artworks" to 40)
     val scope = rememberCoroutineScope()
     var completed by remember(username) { mutableStateOf<Set<String>>(emptySet()) }
     var xp by remember(username) { mutableStateOf(0) }
@@ -591,7 +592,7 @@ private fun TaskBoard(username: String) {
                         Text("+${xpRewards[task.first] ?: 0} XP", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
-                Text("Maximum available: 125 XP · each challenge counts once", color = Muted, fontSize = 11.sp)
+                Text("Maximum available: 200 XP · each challenge counts once", color = Muted, fontSize = 11.sp)
             }
         }
         Text("COMMUNITY CHALLENGES", color = Gold, fontWeight = FontWeight.Bold)
@@ -844,6 +845,9 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                         drawings = ApiClient.api.drawings()
                                         notice = "Artwork uploaded successfully!"
                                         awardChallenge("publish-artwork")
+                                        if (drawings.count { it.artistUsername.equals(username, ignoreCase = true) } >= 2) {
+                                            awardChallenge("publish-two-artworks")
+                                        }
                                     } catch (e: Exception) {
                                         notice = "Upload failed. Check the image and your connection, then try again."
                                     } finally { uploading = false }
