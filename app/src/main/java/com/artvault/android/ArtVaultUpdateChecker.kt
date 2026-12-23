@@ -9,7 +9,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -137,11 +136,11 @@ internal fun ArtVaultUpdateChecker() {
 
     if (showDialog && update != null) {
         AlertDialog(
-            onDismissRequest = { if (!downloading) showDialog = false },
-            title = { Text("ArtVault update available") },
+            onDismissRequest = { },
+            title = { Text("APP UPDATE REQUIRED") },
             text = {
                 Column {
-                    Text("Version ${update!!.versionName} is ready. The APK will be downloaded from the official ArtVault GitHub release and checked before installation.")
+                    Text("A newer ArtVault version (${update!!.versionName}) is required. Download the latest official version to continue using ArtVault.")
                     if (message.isNotBlank()) Text(message)
                     if (downloading) CircularProgressIndicator()
                 }
@@ -183,9 +182,6 @@ internal fun ArtVaultUpdateChecker() {
                     Text(if (downloading) "DOWNLOADING…" else "DOWNLOAD & INSTALL")
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showDialog = false }) { Text("LATER") }
-            }
         )
     }
 }
