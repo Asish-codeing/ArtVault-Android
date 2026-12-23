@@ -17,6 +17,22 @@ android {
         versionName = if (releaseNumber > 0) "1.0.$releaseNumber" else "1.0.0-dev"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("ARTVAULT_KEYSTORE_PATH") ?: "missing-artvault-release.jks")
+            storePassword = System.getenv("ARTVAULT_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ARTVAULT_KEY_ALIAS")
+            keyPassword = System.getenv("ARTVAULT_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
+
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
