@@ -7,6 +7,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.material3.Slider
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -15,6 +23,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,6 +97,13 @@ private val Panel = Color(0xFF211638)
 private val Violet = Color(0xFF9A70FF)
 private val Gold = Color(0xFFFFC66D)
 private val Muted = Color(0xFFB9ADC9)
+
+private data class MangaStroke(
+    val points: List<Offset>,
+    val color: Color,
+    val width: Float
+)
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -335,6 +351,141 @@ private fun AuthScreen(
     }
 }
 
+
+@Composable
+private fun MangaStudio() {
+    var strokes by remember { mutableStateOf<List<MangaStroke>>(emptyList()) }
+    var activePoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    var tool by remember { mutableStateOf("PEN") }
+    var brushColor by remember { mutableStateOf(Color(0xFF17131F)) }
+    var brushSize by remember { mutableStateOf(5f) }
+    var pageLayout by remember { mutableStateOf(1) }
+    var message by remember { mutableStateOf("Choose a tool and start drawing on the page.") }
+
+    val palette = listOf(
+        Color(0xFF17131F), Color(0xFFEF4444), Color(0xFF2563EB),
+        Color(0xFF16A34A), Color(0xFF9333EA), Color(0xFFF59E0B),
+        Color(0xFFEC4899), Color(0xFF6B7280)
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("MANGA STUDIO", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text("A touch-friendly manga sketchpad. Draw directly on the page.", color = Muted, fontSize = 13.sp)
+
+        Text("PAGE LAYOUT", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf(1, 2, 3).forEach { layout ->
+                val label = when (layout) { 1 -> "1 PANEL"; 2 -> "2 PANELS"; else -> "3 PANELS" }
+                if (pageLayout == layout) {
+                    Button(onClick = { pageLayout = layout }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(label, fontSize = 10.sp) }
+                } else {
+                    OutlinedButton(onClick = { pageLayout = layout }, modifier = Modifier.weight(1f)) { Text(label, fontSize = 10.sp) }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth().border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Canvas(
+                modifier = Modifier.fillMaxWidth().height(440.dp)
+                    .background(Color.White)
+                    .pointerInput(tool, brushColor, brushSize) {
+                        detectDragGestures(
+                            onDragStart = { start -> activePoints = listOf(start) },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                activePoints = activePoints + change.position
+                            },
+                            onDragEnd = {
+                                if (activePoints.isNotEmpty()) {
+                                    val color = if (tool == "ERASER") Color.White else brushColor
+                                    strokes = strokes + MangaStroke(activePoints, color, if (tool == "ERASER") brushSize * 3f else brushSize)
+                                }
+                                activePoints = emptyList()
+                            },
+                            onDragCancel = { activePoints = emptyList() }
+                        )
+                    }
+            ) {
+                val panelStroke = Stroke(width = 3.dp.toPx())
+                val margin = 18.dp.toPx()
+                val gap = 12.dp.toPx()
+                val left = margin
+                val right = size.width - margin
+                val top = margin
+                val bottom = size.height - margin
+                if (pageLayout == 1) {
+                    drawRect(Color(0xFF222222), Offset(left, top), androidx.compose.ui.geometry.Size(right-left, bottom-top), style = panelStroke)
+                } else if (pageLayout == 2) {
+                    val splitY = top + (bottom-top) * 0.48f
+                    drawRect(Color(0xFF222222), Offset(left, top), androidx.compose.ui.geometry.Size(right-left, splitY-top-gap/2), style = panelStroke)
+                    drawRect(Color(0xFF222222), Offset(left, splitY+gap/2), androidx.compose.ui.geometry.Size(right-left, bottom-splitY-gap/2), style = panelStroke)
+                } else {
+                    val splitY = top + (bottom-top) * 0.48f
+                    val splitX = left + (right-left) * 0.5f
+                    drawRect(Color(0xFF222222), Offset(left, top), androidx.compose.ui.geometry.Size(right-left, splitY-top-gap/2), style = panelStroke)
+                    drawRect(Color(0xFF222222), Offset(left, splitY+gap/2), androidx.compose.ui.geometry.Size(splitX-left-gap/2, bottom-splitY-gap/2), style = panelStroke)
+                    drawRect(Color(0xFF222222), Offset(splitX+gap/2, splitY+gap/2), androidx.compose.ui.geometry.Size(right-splitX-gap/2, bottom-splitY-gap/2), style = panelStroke)
+                }
+
+                (strokes + if (activePoints.isNotEmpty()) listOf(MangaStroke(activePoints, if (tool == "ERASER") Color.White else brushColor, if (tool == "ERASER") brushSize * 3f else brushSize)) else emptyList()).forEach { stroke ->
+                    stroke.points.zipWithNext().forEach { (from, to) ->
+                        drawLine(stroke.color, from, to, stroke.width.dp.toPx(), cap = StrokeCap.Round)
+                    }
+                    if (stroke.points.size == 1) {
+                        drawCircle(stroke.color, radius = stroke.width.dp.toPx() / 2f, center = stroke.points.first())
+                    }
+                }
+            }
+        }
+
+        Text("TOOLS", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf("PEN", "BRUSH", "ERASER").forEach { name ->
+                if (tool == name) {
+                    Button(onClick = { tool = name }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(name, fontSize = 11.sp) }
+                } else {
+                    OutlinedButton(onClick = { tool = name }, modifier = Modifier.weight(1f)) { Text(name, fontSize = 11.sp) }
+                }
+            }
+        }
+
+        Text("BRUSH SIZE · ${brushSize.toInt()}", color = Muted, fontSize = 12.sp)
+        Slider(value = brushSize, onValueChange = { brushSize = it }, valueRange = 1f..16f)
+
+        Text("COLOURS", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+            palette.forEach { shade ->
+                Box(
+                    modifier = Modifier.size(29.dp)
+                        .background(shade, RoundedCornerShape(50))
+                        .border(if (brushColor == shade) 3.dp else 1.dp, if (brushColor == shade) Gold else Muted, RoundedCornerShape(50))
+                        .clickable { brushColor = shade; tool = "PEN" }
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = {
+                if (strokes.isNotEmpty()) strokes = strokes.dropLast(1)
+                message = "Last stroke undone."
+            }, modifier = Modifier.weight(1f)) { Text("UNDO") }
+            OutlinedButton(onClick = {
+                strokes = emptyList()
+                activePoints = emptyList()
+                message = "Page cleared."
+            }, modifier = Modifier.weight(1f)) { Text("CLEAR PAGE") }
+        }
+        Text(message, color = Muted, fontSize = 12.sp)
+        Text("Tip: Use two fingers to scroll the screen outside the drawing page. Draft export and gallery saving are the next studio additions.", color = Muted, fontSize = 11.sp)
+    }
+}
+
 @Composable
 private fun MainDashboard(username: String, role: String, status: String, onLogout: () -> Unit) {
     val dashboardMotion = rememberInfiniteTransition(label = "dashboard-depth")
@@ -560,10 +711,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     Text("Community challenges and XP rankings are planned for the next development stage.", color = Muted)
                 }
                 "Studio" -> {
-                    Spacer(Modifier.height(18.dp))
-                    Text("MANGA STUDIO", color = Gold, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("The drawing canvas, manga page layouts and save tools are still being developed.", color = Muted)
+                    MangaStudio()
                 }
                 "Profile" -> {
                     Spacer(Modifier.height(18.dp))
