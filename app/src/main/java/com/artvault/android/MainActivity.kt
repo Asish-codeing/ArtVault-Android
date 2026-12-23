@@ -593,7 +593,7 @@ private fun TaskBoard(username: String) {
             }
         }
         Text("COMMUNITY CHALLENGES", color = Gold, fontWeight = FontWeight.Bold)
-        Text("Complete a challenge once to earn server-recorded XP.", color = Muted, fontSize = 12.sp)
+        Text("XP is awarded automatically when you complete each activity. No manual ticking needed.", color = Muted, fontSize = 12.sp)
         tasks.forEach { task ->
             val isDone = task.first in completed
             Card(
@@ -608,34 +608,20 @@ private fun TaskBoard(username: String) {
                     modifier = Modifier.fillMaxWidth().padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Checkbox(
-                        checked = isDone,
-                        enabled = !isDone && busyTask.isEmpty(),
-                        onCheckedChange = { checked ->
-                            if (checked && !isDone) {
-                                busyTask = task.first
-                                scope.launch {
-                                    try {
-                                        val result = ApiClient.api.completeChallenge(
-                                            com.artvault.android.data.ChallengeCompleteRequest(task.first)
-                                        )
-                                        completed = completed + task.first
-                                        xp = result.totalXp
-                                        leaderboard = ApiClient.api.challengeLeaderboard()
-                                        notice = "Challenge completed! +${result.xpAwarded} XP"
-                                    } catch (e: Exception) {
-                                        notice = "Challenge could not be saved. Please try again."
-                                    } finally { busyTask = "" }
-                                }
-                            }
-                        }
+                    Text(
+                        if (isDone) "DONE" else "○",
+                        color = if (isDone) Gold else Muted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
                     )
                     Column(Modifier.weight(1f).padding(start = 6.dp)) {
                         Text(task.second, fontWeight = FontWeight.SemiBold)
                         Text(task.third, color = Muted, fontSize = 12.sp)
                     }
-                    Text(if (busyTask == task.first) "…" else "+${xpRewards[task.first] ?: 0} XP",
-                        color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(
+                        if (busyTask == task.first) "AWARDING..." else if (isDone) "EARNED" else "+${xpRewards[task.first] ?: 0} XP",
+                        color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp
+                    )
                 }
             }
         }
