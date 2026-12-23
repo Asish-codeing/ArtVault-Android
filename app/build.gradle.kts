@@ -20,9 +20,9 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file(System.getenv("ARTVAULT_KEYSTORE_PATH") ?: "missing-artvault-release.jks")
-            storePassword = System.getenv("ARTVAULT_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("ARTVAULT_KEY_ALIAS")
-            keyPassword = System.getenv("ARTVAULT_KEY_PASSWORD")
+            storePassword = System.getenv("ARTVAULT_KEYSTORE_PASSWORD")?.trim()
+            keyAlias = System.getenv("ARTVAULT_KEY_ALIAS")?.trim()
+            keyPassword = System.getenv("ARTVAULT_KEY_PASSWORD")?.trim()
         }
     }
 
