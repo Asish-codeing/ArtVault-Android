@@ -428,7 +428,7 @@ private fun MangaStudio() {
                 }
                 c.restore()
                 val values = ContentValues().apply {
-                    put(MediaStore.Images.Media.DISPLAY_NAME, "ArtVault-Manga-\${System.currentTimeMillis()}.png")
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "ArtVault-Manga-${System.currentTimeMillis()}.png")
                     put(MediaStore.Images.Media.MIME_TYPE, "image/png")
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ArtVault")
@@ -486,7 +486,7 @@ private fun MangaStudio() {
         }
         Text("TOOLS",color=Gold,fontSize=12.sp,fontWeight=FontWeight.Bold)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){listOf("PEN","BRUSH","ERASER").forEach{name->if(tool==name)Button(onClick={tool=name},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(name,fontSize=11.sp)}else OutlinedButton(onClick={tool=name},modifier=Modifier.weight(1f)){Text(name,fontSize=11.sp)}}}
-        Text("BRUSH SIZE · \${brushSize.toInt()}",color=Muted,fontSize=12.sp)
+        Text("BRUSH SIZE · ${brushSize.toInt()}",color=Muted,fontSize=12.sp)
         Slider(value=brushSize,onValueChange={brushSize=it},valueRange=1f..16f)
         Text("COLOURS",color=Gold,fontSize=12.sp,fontWeight=FontWeight.Bold)
         Row(horizontalArrangement=Arrangement.spacedBy(9.dp),modifier=Modifier.fillMaxWidth()){palette.forEach{shade->Box(modifier=Modifier.size(29.dp).background(shade,RoundedCornerShape(50)).border(if(brushColor==shade)3.dp else 1.dp,if(brushColor==shade)Gold else Muted,RoundedCornerShape(50)).clickable{brushColor=shade;tool="PEN"})}}
