@@ -120,66 +120,94 @@ internal fun ArtVaultUpdateChecker() {
     var message by remember { mutableStateOf("") }
     var showDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        val latest = withContext(Dispatchers.IO) {
-            try { readLatestArtVaultUpdate() } catch (_: Exception) { null }
+    var checkFailed by remember { mutableStateOf(false) }
+
+    suspend fun checkForUpdate() {
+        checkFailed = false
+        message = "Checking for the latest ArtVault version…"
+        try {
+            val latest = withContext(Dispatchers.IO) { readLatestArtVaultUpdate() }
+                ?: error("The latest release or its verified APK could not be found.")
+            val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+            val installedCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode
+                else {
+                    @Suppress("DEPRECATION")
+                    packageInfo.versionCode.toLong()
+                }
+            val installedName = packageInfo.versionName.orEmpty().removePrefix("v")
+            fun versionParts(value: String) = value.split(".").mapNotNull { it.toIntOrNull() }
+            val latestParts = versionParts(latest.versionName)
+            val installedParts = versionParts(installedName)
+            val nameComparison = if (latestParts.isNotEmpty() && installedParts.isNotEmpty()) {
+                val count = maxOf(latestParts.size, installedParts.size)
+                (0 until count).firstNotNullOfOrNull { index ->
+                    val difference = (latestParts.getOrElse(index) { 0 }).compareTo(installedParts.getOrElse(index) { 0 })
+                    difference.takeIf { it != 0 }
+                } ?: 0
+            } else null
+            val needsUpdate = nameComparison?.let { it > 0 } ?: (latest.versionCode > installedCode)
+            update = latest.takeIf { needsUpdate }
+            checkFailed = false
+            message = if (needsUpdate) "" else "ArtVault is already up to date."
+            showDialog = needsUpdate
+        } catch (error: Exception) {
+            update = null
+            checkFailed = true
+            message = error.message ?: "Could not contact the update server. Check your internet connection."
+            showDialog = true
         }
-        val installedCode = if (Build.VERSION.SDK_INT >= 28) {
-            context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
-        } else {
-            @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0).versionCode.toLong()
-        }
-        update = latest?.takeIf { it.versionCode > installedCode }
-        if (update != null) showDialog = true
     }
 
-    if (showDialog && update != null) {
+    LaunchedEffect(Unit) { checkForUpdate() }
+
+    if (showDialog) {
         AlertDialog(
             onDismissRequest = { },
-            title = { Text("APP UPDATE REQUIRED") },
+            title = { Text(if (checkFailed) "UPDATE CHECK FAILED" else "APP UPDATE REQUIRED") },
             text = {
                 Column {
-                    Text("A newer ArtVault version (${update!!.versionName}) is required. Download the latest official version to continue using ArtVault.")
-                    if (message.isNotBlank()) Text(message)
+                    if (checkFailed) {
+                        Text(message)
+                    } else {
+                        Text("A newer ArtVault version (${update!!.versionName}) is required. Download the latest official version to continue using ArtVault.")
+                        if (message.isNotBlank()) Text(message)
+                    }
                     if (downloading) CircularProgressIndicator()
                 }
             },
             confirmButton = {
-                Button(enabled = !downloading, onClick = {
-                    val selected = update ?: return@Button
-                    scope.launch {
-                        downloading = true
-                        message = "Downloading and verifying the official APK…"
-                        try {
-                            val apk = withContext(Dispatchers.IO) {
-                                val file = File(context.cacheDir, "artvault-update-${selected.versionCode}.apk")
-                                downloadAndVerifyArtVaultApk(selected, file)
-                            }
-                            if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-                                message = "Allow ArtVault to install updates on the next screen. Return here and tap Download & install again."
-                                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
-                            } else {
-                                val apkUri = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    apk
-                                )
-                                val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
-                                    data = apkUri
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (checkFailed) {
+                    Button(onClick = { scope.launch { checkForUpdate() } }) { Text("RETRY") }
+                } else {
+                    Button(enabled = !downloading, onClick = {
+                        val selected = update ?: return@Button
+                        scope.launch {
+                            downloading = true
+                            message = "Downloading and verifying the official APK…"
+                            try {
+                                val apk = withContext(Dispatchers.IO) {
+                                    val file = File(context.cacheDir, "artvault-update-${selected.versionCode}.apk")
+                                    downloadAndVerifyArtVaultApk(selected, file)
                                 }
-                                context.startActivity(installIntent)
-                                showDialog = false
+                                if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+                                    message = "Allow ArtVault to install updates on the next screen. Return here and tap Download & install again."
+                                    context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+                                } else {
+                                    val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+                                    val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                                        data = apkUri
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(installIntent)
+                                    showDialog = false
+                                }
+                            } catch (error: Exception) {
+                                message = error.message ?: "Could not download the update. Please try again."
+                            } finally {
+                                downloading = false
                             }
-                        } catch (error: Exception) {
-                            message = error.message ?: "Could not download the update. Please try again."
-                        } finally {
-                            downloading = false
                         }
-                    }
-                }) {
-                    Text(if (downloading) "DOWNLOADING…" else "DOWNLOAD & INSTALL")
+                    }) { Text(if (downloading) "DOWNLOADING…" else "DOWNLOAD & INSTALL") }
                 }
             },
         )
