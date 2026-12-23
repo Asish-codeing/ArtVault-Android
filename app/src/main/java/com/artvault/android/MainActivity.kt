@@ -117,6 +117,7 @@ private data class MangaStroke(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ApiClient.initialize(applicationContext)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Violet,
@@ -139,8 +140,36 @@ private fun ArtVaultApp() {
     var username by remember { mutableStateOf("") }
     var accountRole by remember { mutableStateOf("USER") }
     var status by remember { mutableStateOf("") }
+    var restoringSession by remember { mutableStateOf(true) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
+    LaunchedEffect(Unit) {
+        try {
+            val session = ApiClient.api.currentUser()
+            if (!session.username.isNullOrBlank()) {
+                username = session.username
+                accountRole = session.role ?: "USER"
+                status = "Welcome back, $username!"
+                screen = "home"
+            }
+        } catch (_: Exception) {
+            // No valid saved session: show the welcome screen.
+        } finally {
+            restoringSession = false
+        }
+    }
+
+    if (restoringSession) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(Ink),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = Violet)
+                Spacer(Modifier.height(12.dp))
+                Text("RESTORING YOUR ARTVAULT SESSION…", color = Muted, fontSize = 12.sp)
+            }
+        }
+    } else Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
         when (screen) {
             "welcome" -> WelcomeScreen(
                 notice = status,
@@ -161,7 +190,7 @@ private fun ArtVaultApp() {
                 onRegistrationSubmitted = { message -> status = message; screen = "welcome" },
                 onMessage = { status = it }
             )
-            else -> MainDashboard(username = username, role = accountRole, status = status, onLogout = { username = ""; accountRole = "USER"; status = "You have been logged out."; screen = "welcome" })
+            else -> MainDashboard(username = username, role = accountRole, status = status, onLogout = { ApiClient.clearSession(); username = ""; accountRole = "USER"; status = "You have been logged out."; screen = "welcome" })
         }
     }
 }
@@ -952,6 +981,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                             scope.launch {
                                 try {
                                     ApiClient.api.logout()
+                                    ApiClient.clearSession()
                                     onLogout()
                                 } catch (e: Exception) {
                                     notice = "Logout could not be confirmed. Please check your connection and try again."
@@ -963,7 +993,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     if (role.equals("ADMIN", ignoreCase = true)) {
                         Spacer(Modifier.height(18.dp))
                         Text("MEMBERSHIP REQUESTS", color = Gold, fontWeight = FontWeight.Bold)
-                        paymentRequests.forEach { request ->
+                        paymentRequests.sortedByDescending { it.submittedAt ?: "" }.take(3).forEach { request ->
                             Card(Modifier.fillMaxWidth().padding(vertical = 6.dp),
                                 colors = CardDefaults.cardColors(containerColor = Panel),
                                 shape = RoundedCornerShape(14.dp)) {
