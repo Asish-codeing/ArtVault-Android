@@ -233,7 +233,10 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             Triple(0.20f, 0.70f, 0.38f),
             Triple(0.88f, 0.82f, 0.40f),
             Triple(0.52f, 0.48f, 0.26f),
-            Triple(0.48f, 0.96f, 0.32f)
+            Triple(0.48f, 0.96f, 0.32f),
+            Triple(0.02f, 0.48f, 0.25f),
+            Triple(0.98f, 0.56f, 0.27f),
+            Triple(0.52f, 0.08f, 0.22f)
         )
         puffs.forEachIndexed { index, puff ->
             val wave = if (index % 2 == 0) drift else -drift
@@ -256,12 +259,31 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x24FF8290), Color.Transparent),
+                    colors = listOf(Color(0x24FF8290), Color(0x12FF4058), Color.Transparent),
                     center = Offset(cx - radius * 0.18f, cy - radius * 0.22f),
                     radius = radius * 0.62f
                 ),
                 radius = radius * 0.62f,
                 center = Offset(cx - radius * 0.18f, cy - radius * 0.22f)
+            )
+            // Offset shadow and highlight layers create a deeper, rolling smoke volume.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x28FF203B), Color(0x12A90020), Color.Transparent),
+                    center = Offset(cx + radius * 0.16f, cy + radius * 0.18f),
+                    radius = radius * 0.78f
+                ),
+                radius = radius * 0.78f,
+                center = Offset(cx + radius * 0.16f, cy + radius * 0.18f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x1EFFA0AA), Color.Transparent),
+                    center = Offset(cx - radius * 0.28f, cy - radius * 0.30f),
+                    radius = radius * 0.30f
+                ),
+                radius = radius * 0.30f,
+                center = Offset(cx - radius * 0.28f, cy - radius * 0.30f)
             )
         }
         drawRect(
@@ -290,7 +312,7 @@ private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () ->
         verticalArrangement = Arrangement.Center
     ) {
         Text("✦", color = Gold, fontSize = 48.sp, modifier = Modifier.graphicsLayer { rotationY = logoRotation; shadowElevation = 18.dp.toPx() })
-        Text("ARTVAULT", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+        Text("ART VAULT", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, color = Color(0xFFFF4658))
         Text("YOUR ART. YOUR WORLD.", color = Gold, fontSize = 12.sp, letterSpacing = 2.sp)
         Spacer(Modifier.height(28.dp))
         Card(modifier = Modifier.shadow(24.dp, RoundedCornerShape(28.dp)).border(1.dp, Violet.copy(alpha = 0.38f), RoundedCornerShape(28.dp)), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
@@ -338,7 +360,7 @@ private fun AuthScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Text("ARTVAULT", color = Gold, fontSize = 13.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
+        Text("ART VAULT", color = Gold, fontSize = 13.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(14.dp))
         Text(if (register) "Join the community" else "Welcome back", fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Text(if (register) "Request your ₹20 membership." else "Sign in with your ArtVault username or email.", color = Muted)
@@ -860,7 +882,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
 
     Column(Modifier.fillMaxSize().background(Color.Transparent)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
-            Text("ANIDN", color = Color(0xFFFF5B66), fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+            Text("ART VAULT", color = Color(0xFFFF5B66), fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             Spacer(Modifier.height(18.dp))
             Text("Welcome, $username", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text(status, color = Muted)
