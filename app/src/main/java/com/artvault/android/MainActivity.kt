@@ -1069,11 +1069,12 @@ private fun FreeFireTournamentScreen(isAdmin: Boolean) {
                 Column(Modifier.padding(14.dp)) {
                     Text("TOURNAMENT ENTRY PAYMENT", color = fire, fontWeight = FontWeight.Bold)
                     Text("₹30 × 4 players = ₹120", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Scan the ArtVault FamApp QR or pay ₹120 to 9704576603@fam. Verify the payee name Asish Babu; admin verifies payment manually.", color = Muted, fontSize = 12.sp)
+                    Text("Pay ₹120 using the UPI app's mobile-number option. Enter 9493950616 and confirm the recipient name in your UPI app before paying. Admin verifies the transaction manually.", color = Muted, fontSize = 12.sp)
                     Button(onClick = {
-                        val uri = Uri.parse("upi://pay?pa=9704576603%40fam&pn=Asish%20Babu&am=120.00&cu=INR&tn=Free%20Fire%20Tournament")
-                        try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) { message = "No UPI app found. Scan the ArtVault QR or copy UPI ID 9704576603@fam." }
-                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = fire)) { Text("PAY ₹120") }
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Free Fire payment mobile number", "9493950616"))
+                        message = "Payment number copied. Open your UPI app, choose mobile number, and verify the recipient before paying."
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = fire)) { Text("COPY PAYMENT NUMBER") }
                 }
             }
             OutlinedTextField(transaction, { transaction = it }, label = { Text("UPI transaction ID / reference") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
