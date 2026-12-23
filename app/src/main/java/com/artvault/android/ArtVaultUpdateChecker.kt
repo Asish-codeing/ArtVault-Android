@@ -177,7 +177,10 @@ internal fun ArtVaultUpdateChecker() {
             },
             confirmButton = {
                 if (checkFailed) {
-                    Button(onClick = { scope.launch { checkForUpdate() } }) { Text("RETRY") }
+                    androidx.compose.foundation.layout.Row {
+                        Button(onClick = { scope.launch { checkForUpdate() } }) { Text("RETRY") }
+                        Button(onClick = { showDialog = false }) { Text("CONTINUE") }
+                    }
                 } else {
                     Button(enabled = !downloading, onClick = {
                         val selected = update ?: return@Button
