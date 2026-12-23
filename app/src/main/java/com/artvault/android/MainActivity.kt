@@ -695,6 +695,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     var selectedImage by remember { mutableStateOf<Uri?>(null) }
     var uploading by remember { mutableStateOf(false) }
     var activeDrawing by remember { mutableStateOf<Drawing?>(null) }
+    var viewingDrawing by remember { mutableStateOf<Drawing?>(null) }
     var pendingDeleteDrawing by remember { mutableStateOf<Drawing?>(null) }
     var deletingDrawing by remember { mutableStateOf(false) }
     var comments by remember { mutableStateOf<List<CommentItem>>(emptyList()) }
@@ -880,6 +881,9 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        TextButton(onClick = { viewingDrawing = drawing }) {
+                                            Text("VIEW ART")
+                                        }
                                         TextButton(onClick = {
                                             activeDrawing = drawing
                                             newComment = ""
@@ -887,7 +891,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                                 try { comments = ApiClient.api.comments(drawing.id) }
                                                 catch (e: Exception) { notice = "Comments could not be loaded." }
                                             }
-                                        }) { Text("VIEW / ADD COMMENTS") }
+                                        }) { Text("COMMENTS") }
                                         if (role.equals("ADMIN", ignoreCase = true) ||
                                             drawing.artistUsername.equals(username, ignoreCase = true)) {
                                             TextButton(
@@ -1035,6 +1039,44 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             },
             dismissButton = {
                 TextButton(enabled = !deletingDrawing, onClick = { pendingDeleteDrawing = null }) { Text("CANCEL") }
+            }
+        )
+    }
+    viewingDrawing?.let { drawing ->
+        AlertDialog(
+            onDismissRequest = { viewingDrawing = null },
+            title = { Text(drawing.title) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    AsyncImage(
+                        model = drawing.imageUrl,
+                        contentDescription = drawing.title,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 420.dp)
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text("by ${drawing.artistUsername}", color = Gold, fontWeight = FontWeight.SemiBold)
+                    if (!drawing.description.isNullOrBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(drawing.description!!, color = Muted)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewingDrawing = null
+                    activeDrawing = drawing
+                    newComment = ""
+                    scope.launch {
+                        try { comments = ApiClient.api.comments(drawing.id) }
+                        catch (e: Exception) { notice = "Comments could not be loaded." }
+                    }
+                }) { Text("COMMENTS") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewingDrawing = null }) { Text("CLOSE") }
             }
         )
     }
