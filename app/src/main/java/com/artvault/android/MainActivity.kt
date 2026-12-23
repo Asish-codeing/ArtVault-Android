@@ -10,6 +10,9 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -102,16 +105,16 @@ import retrofit2.HttpException
 import java.io.IOException
 
 private val Ink = Color(0xFF10091F)
-private val Panel = Color(0xFF211638)
-private val Violet = Color(0xFF9A70FF)
-private val Gold = Color(0xFFFFC66D)
-private val HomeCyan = Color(0xFF55D6FF)
-private val ExploreBlue = Color(0xFF65A8FF)
-private val GalleryAmber = Color(0xFFFFB84D)
-private val TaskGreen = Color(0xFF53D6A0)
-private val StudioPink = Color(0xFFFF79C6)
-private val ProfileLilac = Color(0xFFB9A0FF)
-private val Muted = Color(0xFFB9ADC9)
+private val Panel = Color(0xFF1B303A)
+private val Violet = Color(0xFF27A879)
+private val Gold = Color(0xFF9CCEFF)
+private val HomeCyan = Color(0xFF58C9D8)
+private val ExploreBlue = Color(0xFF6BA8F0)
+private val GalleryAmber = Color(0xFFFFB86B)
+private val TaskGreen = Color(0xFF55C99A)
+private val StudioPink = Color(0xFFE68CB8)
+private val ProfileLilac = Color(0xFF9FB8EE)
+private val Muted = Color(0xFFB9C8CC)
 
 private data class MangaStroke(
     val points: List<Offset>,
@@ -787,12 +790,12 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     }
     LaunchedEffect(role) { refreshPaymentRequests(); refreshAdminUsers() }
 
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1B1032), Ink, Color(0xFF080611))))) {
+    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFF8FCFA), Color(0xFFE5F6EF), Color(0xFFE8F3FF), Color(0xFFF7F9FF))))) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
-            Text("ARTVAULT", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Text("ANIDN", color = Color(0xFF16845F), fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             Spacer(Modifier.height(18.dp))
-            Text("Welcome, $username", fontSize = 27.sp, fontWeight = FontWeight.Bold)
-            Text(status, color = Muted)
+            Text("Welcome, $username", color = Color(0xFF18343D), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text(status, color = Color(0xFF526C75))
             if (notice.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
                 Text(notice, color = Gold, fontSize = 12.sp)
@@ -924,7 +927,8 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                     AsyncImage(
                                         model = drawing.imageUrl,
                                         contentDescription = drawing.title,
-                                        modifier = Modifier.fillMaxWidth().height(210.dp)
+                                        modifier = Modifier.fillMaxWidth().height(240.dp).clickable { viewingDrawing = drawing; awardChallenge("view-artwork") },
+                                        contentScale = ContentScale.Fit
                                     )
                                     Spacer(Modifier.height(10.dp))
                                     Text(drawing.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -1109,42 +1113,49 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
         )
     }
     viewingDrawing?.let { drawing ->
-        AlertDialog(
+        Dialog(
             onDismissRequest = { viewingDrawing = null },
-            title = { Text(drawing.title) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    AsyncImage(
-                        model = drawing.imageUrl,
-                        contentDescription = drawing.title,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 420.dp)
-                    )
-                    Spacer(Modifier.height(12.dp))
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF10232B)) {
+                Column(Modifier.fillMaxSize().padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(drawing.title, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { viewingDrawing = null }) { Text("CLOSE", color = HomeCyan) }
+                    }
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        AsyncImage(
+                            model = drawing.imageUrl,
+                            contentDescription = drawing.title,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
                     Text("by ${drawing.artistUsername}", color = Gold, fontWeight = FontWeight.SemiBold)
                     if (!drawing.description.isNullOrBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(drawing.description!!, color = Muted)
+                        Spacer(Modifier.height(6.dp))
+                        Text(drawing.description!!, color = Muted, maxLines = 3)
                     }
+                    Button(
+                        onClick = {
+                            viewingDrawing = null
+                            activeDrawing = drawing
+                            newComment = ""
+                            scope.launch {
+                                try { comments = ApiClient.api.comments(drawing.id) }
+                                catch (e: Exception) { notice = "Comments could not be loaded." }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Violet)
+                    ) { Text("COMMENTS") }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewingDrawing = null
-                    activeDrawing = drawing
-                    newComment = ""
-                    scope.launch {
-                        try { comments = ApiClient.api.comments(drawing.id) }
-                        catch (e: Exception) { notice = "Comments could not be loaded." }
-                    }
-                }) { Text("COMMENTS") }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewingDrawing = null }) { Text("CLOSE") }
             }
-        )
+        }
     }
     activeDrawing?.let { drawing ->
         AlertDialog(
