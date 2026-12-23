@@ -86,6 +86,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -123,6 +125,40 @@ private data class MangaStroke(
     val color: Color,
     val width: Float
 )
+
+private data class MangaBubble(
+    val centerX: Float,
+    val centerY: Float,
+    val text: String
+)
+
+private fun mangaPanelRects(width: Float, height: Float, layout: Int): List<Rect> {
+    val margin = 18f
+    val gap = 12f
+    val left = margin
+    val right = width - margin
+    val top = margin
+    val bottom = height - margin
+    val midX = (left + right) / 2f
+    val midY = top + (bottom - top) * 0.48f
+    return when (layout) {
+        2 -> listOf(Rect(left, top, right, midY - gap / 2f), Rect(left, midY + gap / 2f, right, bottom))
+        3 -> listOf(Rect(left, top, right, midY - gap / 2f), Rect(left, midY + gap / 2f, midX - gap / 2f, bottom), Rect(midX + gap / 2f, midY + gap / 2f, right, bottom))
+        4 -> listOf(
+            Rect(left, top, midX - gap / 2f, midY - gap / 2f),
+            Rect(midX + gap / 2f, top, right, midY - gap / 2f),
+            Rect(left, midY + gap / 2f, midX - gap / 2f, bottom),
+            Rect(midX + gap / 2f, midY + gap / 2f, right, bottom)
+        )
+        5 -> listOf(Rect(left, top, midX - gap / 2f, bottom), Rect(midX + gap / 2f, top, right, bottom))
+        6 -> {
+            val one = top + (bottom - top) / 3f
+            val two = top + (bottom - top) * 2f / 3f
+            listOf(Rect(left, top, right, one - gap / 2f), Rect(left, one + gap / 2f, right, two - gap / 2f), Rect(left, two + gap / 2f, right, bottom))
+        }
+        else -> listOf(Rect(left, top, right, bottom))
+    }
+}
 
 
 class MainActivity : ComponentActivity() {
@@ -496,19 +532,21 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     val context = LocalContext.current
     var strokes by remember { mutableStateOf<List<MangaStroke>>(emptyList()) }
     var redoStrokes by remember { mutableStateOf<List<MangaStroke>>(emptyList()) }
+    var bubbles by remember { mutableStateOf<List<MangaBubble>>(emptyList()) }
     var activePoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var tool by remember { mutableStateOf("PEN") }
     var brushColor by remember { mutableStateOf(Color(0xFF17131F)) }
     var brushSize by remember { mutableStateOf(5f) }
     var pageLayout by remember { mutableStateOf(1) }
-    var message by remember { mutableStateOf("Choose a tool and start drawing on the page.") }
+    var dialogue by remember { mutableStateOf("Write dialogue here") }
+    var message by remember { mutableStateOf("Choose a layout, add dialogue and start drawing.") }
     var saving by remember { mutableStateOf(false) }
     val palette = listOf(Color(0xFF17131F), Color(0xFFEF4444), Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFF9333EA), Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF6B7280))
 
     fun saveArtwork() {
         if (canvasSize.width <= 0 || canvasSize.height <= 0) { message = "Drawing page is not ready yet."; return }
-        if (strokes.isEmpty() && activePoints.isEmpty()) { message = "Draw something before saving."; return }
+        if (strokes.isEmpty() && activePoints.isEmpty() && bubbles.isEmpty()) { message = "Add a drawing or dialogue before saving."; return }
         saving = true
         try {
             val bitmapWidth = 1240
@@ -520,28 +558,15 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                 c.save()
                 c.scale(bitmapWidth.toFloat() / canvasSize.width, bitmapHeight.toFloat() / canvasSize.height)
                 val density = context.resources.displayMetrics.density
-                val margin = 18f * density
-                val gap = 12f * density
-                val left = margin; val right = canvasSize.width.toFloat() - margin
-                val top = margin; val bottom = canvasSize.height.toFloat() - margin
-                val panel = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.rgb(34,34,34)
+                val panelPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.rgb(34, 34, 34)
                     style = NativePaint.Style.STROKE
                     strokeWidth = 3f * density
                 }
-                if (pageLayout == 1) c.drawRect(left,top,right,bottom,panel)
-                else if (pageLayout == 2) {
-                    val split = top + (bottom-top)*0.48f
-                    c.drawRect(left,top,right,split-gap/2f,panel)
-                    c.drawRect(left,split+gap/2f,right,bottom,panel)
-                } else {
-                    val splitY = top + (bottom-top)*0.48f
-                    val splitX = left + (right-left)*0.5f
-                    c.drawRect(left,top,right,splitY-gap/2f,panel)
-                    c.drawRect(left,splitY+gap/2f,splitX-gap/2f,bottom,panel)
-                    c.drawRect(splitX+gap/2f,splitY+gap/2f,right,bottom,panel)
+                mangaPanelRects(canvasSize.width.toFloat(), canvasSize.height.toFloat(), pageLayout).forEach {
+                    c.drawRect(it.left, it.top, it.right, it.bottom, panelPaint)
                 }
-                val all = strokes + if (activePoints.isNotEmpty()) listOf(MangaStroke(activePoints, if (tool=="ERASER") Color.White else brushColor, if (tool=="ERASER") brushSize*3f else brushSize)) else emptyList()
+                val all = strokes + if (activePoints.isNotEmpty()) listOf(MangaStroke(activePoints, if (tool == "ERASER") Color.White else brushColor, if (tool == "ERASER") brushSize * 3f else brushSize)) else emptyList()
                 all.forEach { stroke ->
                     val p = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
                         color = stroke.color.toArgb()
@@ -550,13 +575,42 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                         strokeCap = NativePaint.Cap.ROUND
                         strokeJoin = NativePaint.Join.ROUND
                     }
-                    if (stroke.points.size == 1) c.drawCircle(stroke.points[0].x,stroke.points[0].y,p.strokeWidth/2f,p)
+                    if (stroke.points.size == 1) c.drawCircle(stroke.points[0].x, stroke.points[0].y, p.strokeWidth / 2f, p)
                     else {
                         val path = NativePath()
-                        path.moveTo(stroke.points.first().x,stroke.points.first().y)
-                        stroke.points.drop(1).forEach { path.lineTo(it.x,it.y) }
-                        c.drawPath(path,p)
+                        path.moveTo(stroke.points.first().x, stroke.points.first().y)
+                        stroke.points.drop(1).forEach { path.lineTo(it.x, it.y) }
+                        c.drawPath(path, p)
                     }
+                }
+                bubbles.forEach { bubble ->
+                    val cx = bubble.centerX * canvasSize.width
+                    val cy = bubble.centerY * canvasSize.height
+                    val rx = canvasSize.width * 0.22f
+                    val ry = canvasSize.height * 0.085f
+                    val fill = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; style = NativePaint.Style.FILL }
+                    val outline = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; style = NativePaint.Style.STROKE; strokeWidth = 3f * density }
+                    c.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, fill)
+                    c.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, outline)
+                    val tail = NativePath().apply { moveTo(cx - rx * 0.45f, cy + ry * 0.78f); lineTo(cx - rx * 0.72f, cy + ry * 1.48f); lineTo(cx - rx * 0.05f, cy + ry * 0.98f) }
+                    c.drawPath(tail, outline)
+                    val textPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.BLACK
+                        textSize = 17f * density
+                        textAlign = NativePaint.Align.CENTER
+                        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                    }
+                    val words = bubble.text.trim().split(Regex("\\s+"))
+                    val lines = mutableListOf<String>()
+                    var line = ""
+                    words.forEach { word ->
+                        val candidate = if (line.isEmpty()) word else "$line $word"
+                        if (textPaint.measureText(candidate) > rx * 1.55f && line.isNotEmpty()) { lines.add(line); line = word } else line = candidate
+                    }
+                    if (line.isNotEmpty()) lines.add(line)
+                    val lineHeight = textPaint.textSize * 1.15f
+                    val firstY = cy - (lines.size - 1) * lineHeight / 2f
+                    lines.take(3).forEachIndexed { index, value -> c.drawText(value, cx, firstY + index * lineHeight, textPaint) }
                 }
                 c.restore()
                 val values = ContentValues().apply {
@@ -568,21 +622,15 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                     }
                 }
                 val resolver = context.contentResolver
-                val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                    ?: throw IOException("Could not create the gallery image.")
+                val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: throw IOException("Could not create the gallery image.")
                 try {
                     resolver.openOutputStream(uri)?.use {
                         if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) throw IOException("PNG export failed.")
                     } ?: throw IOException("Could not open the gallery image.")
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
-                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
                     message = "Saved to Pictures/ArtVault in your phone gallery!"
                     onSaved()
-                } catch (e: Exception) {
-                    resolver.delete(uri, null, null)
-                    throw e
-                }
+                } catch (e: Exception) { resolver.delete(uri, null, null); throw e }
             } finally { bitmap.recycle() }
         } catch (e: Exception) {
             message = e.message?.take(140) ?: "Could not save artwork. Please try again."
@@ -591,77 +639,117 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("MANGA STUDIO", color = StudioPink, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text("A touch-friendly manga sketchpad. Draw directly on the page.", color = Muted, fontSize = 13.sp)
-        Text("PAGE LAYOUT", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            listOf(1,2,3).forEach { layout ->
-                val label = when(layout) { 1 -> "1 PANEL"; 2 -> "2 PANELS"; else -> "3 PANELS" }
-                if (pageLayout == layout) Button(onClick={pageLayout=layout},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(label,fontSize=10.sp)}
-                else OutlinedButton(onClick={pageLayout=layout},modifier=Modifier.weight(1f)){Text(label,fontSize=10.sp)}
+        Text("A creator's desk: build panels, ink your scene and give characters a voice.", color = Muted, fontSize = 13.sp)
+        Text("PAGE TEMPLATES", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf(listOf(1, 2, 3), listOf(4, 5, 6)).forEach { group ->
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                    group.forEach { layout ->
+                        val label = when (layout) { 1 -> "ONE"; 2 -> "STACK"; 3 -> "HERO"; 4 -> "GRID"; 5 -> "DUO"; else -> "STRIPS" }
+                        if (pageLayout == layout) Button(onClick = { pageLayout = layout }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(label, fontSize = 10.sp) }
+                        else OutlinedButton(onClick = { pageLayout = layout }, modifier = Modifier.weight(1f)) { Text(label, fontSize = 10.sp) }
+                    }
+                }
             }
         }
-        Card(modifier=Modifier.fillMaxWidth().border(1.dp,Violet.copy(alpha=0.45f),RoundedCornerShape(12.dp)),shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=Color.White)) {
-            Canvas(modifier=Modifier.fillMaxWidth().height(440.dp).background(Color.White).onSizeChanged{canvasSize=it}.pointerInput(tool,brushColor,brushSize) {
+        Card(modifier = Modifier.fillMaxWidth().border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(12.dp)), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Canvas(modifier = Modifier.fillMaxWidth().height(440.dp).background(Color.White).onSizeChanged { canvasSize = it }.pointerInput(tool, brushColor, brushSize) {
                 detectDragGestures(
-                    onDragStart={activePoints=listOf(it)},
-                    onDrag={change,_->change.consume();activePoints=activePoints+change.position},
-                    onDragEnd={if(activePoints.isNotEmpty()){strokes=strokes+MangaStroke(activePoints,if(tool=="ERASER")Color.White else brushColor,if(tool=="ERASER")brushSize*3f else brushSize);redoStrokes=emptyList()};activePoints=emptyList()},
-                    onDragCancel={activePoints=emptyList()}
+                    onDragStart = { activePoints = listOf(it) },
+                    onDrag = { change, _ -> change.consume(); activePoints = activePoints + change.position },
+                    onDragEnd = {
+                        if (activePoints.isNotEmpty()) {
+                            strokes = strokes + MangaStroke(activePoints, if (tool == "ERASER") Color.White else brushColor, if (tool == "ERASER") brushSize * 3f else brushSize)
+                            redoStrokes = emptyList()
+                        }
+                        activePoints = emptyList()
+                    },
+                    onDragCancel = { activePoints = emptyList() }
                 )
             }) {
-                val panelStroke=Stroke(width=3.dp.toPx());val margin=18.dp.toPx();val gap=12.dp.toPx()
-                val left=margin;val right=size.width-margin;val top=margin;val bottom=size.height-margin
-                if(pageLayout==1) drawRect(Color(0xFF222222),Offset(left,top),androidx.compose.ui.geometry.Size(right-left,bottom-top),style=panelStroke)
-                else if(pageLayout==2){val split=top+(bottom-top)*0.48f;drawRect(Color(0xFF222222),Offset(left,top),androidx.compose.ui.geometry.Size(right-left,split-top-gap/2),style=panelStroke);drawRect(Color(0xFF222222),Offset(left,split+gap/2),androidx.compose.ui.geometry.Size(right-left,bottom-split-gap/2),style=panelStroke)}
-                else {val splitY=top+(bottom-top)*0.48f;val splitX=left+(right-left)*0.5f;drawRect(Color(0xFF222222),Offset(left,top),androidx.compose.ui.geometry.Size(right-left,splitY-top-gap/2),style=panelStroke);drawRect(Color(0xFF222222),Offset(left,splitY+gap/2),androidx.compose.ui.geometry.Size(splitX-left-gap/2,bottom-splitY-gap/2),style=panelStroke);drawRect(Color(0xFF222222),Offset(splitX+gap/2,splitY+gap/2),androidx.compose.ui.geometry.Size(right-splitX-gap/2,bottom-splitY-gap/2),style=panelStroke)}
-                (strokes+if(activePoints.isNotEmpty())listOf(MangaStroke(activePoints,if(tool=="ERASER")Color.White else brushColor,if(tool=="ERASER")brushSize*3f else brushSize))else emptyList()).forEach{stroke->stroke.points.zipWithNext().forEach{(from,to)->drawLine(stroke.color,from,to,stroke.width.dp.toPx(),cap=StrokeCap.Round)};if(stroke.points.size==1)drawCircle(stroke.color,radius=stroke.width.dp.toPx()/2f,center=stroke.points.first())}
+                mangaPanelRects(size.width, size.height, pageLayout).forEach { drawRect(Color(0xFF222222), Offset(it.left, it.top), androidx.compose.ui.geometry.Size(it.width, it.height), style = Stroke(width = 3.dp.toPx())) }
+                (strokes + if (activePoints.isNotEmpty()) listOf(MangaStroke(activePoints, if (tool == "ERASER") Color.White else brushColor, if (tool == "ERASER") brushSize * 3f else brushSize)) else emptyList()).forEach { stroke ->
+                    stroke.points.zipWithNext().forEach { (from, to) -> drawLine(stroke.color, from, to, stroke.width.dp.toPx(), cap = StrokeCap.Round) }
+                    if (stroke.points.size == 1) drawCircle(stroke.color, radius = stroke.width.dp.toPx() / 2f, center = stroke.points.first())
+                }
+                bubbles.forEach { bubble ->
+                    val cx = bubble.centerX * size.width
+                    val cy = bubble.centerY * size.height
+                    val rx = size.width * 0.22f
+                    val ry = size.height * 0.085f
+                    drawOval(Color.White, Offset(cx - rx, cy - ry), androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f))
+                    drawOval(Color.Black, Offset(cx - rx, cy - ry), androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f), style = Stroke(width = 2.5.dp.toPx()))
+                    drawLine(Color.Black, Offset(cx - rx * 0.45f, cy + ry * 0.78f), Offset(cx - rx * 0.72f, cy + ry * 1.48f), 2.5.dp.toPx())
+                    drawLine(Color.Black, Offset(cx - rx * 0.72f, cy + ry * 1.48f), Offset(cx - rx * 0.05f, cy + ry * 0.98f), 2.5.dp.toPx())
+                    drawContext.canvas.nativeCanvas.drawText(bubble.text.take(28), cx, cy + 4.dp.toPx(), NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.BLACK
+                        textSize = 12.dp.toPx()
+                        textAlign = NativePaint.Align.CENTER
+                        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                    })
+                }
             }
         }
-        Text("TOOLS",color=Gold,fontSize=12.sp,fontWeight=FontWeight.Bold)
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){listOf("PEN","BRUSH","ERASER").forEach{name->if(tool==name)Button(onClick={tool=name},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(name,fontSize=11.sp)}else OutlinedButton(onClick={tool=name},modifier=Modifier.weight(1f)){Text(name,fontSize=11.sp)}}}
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
-            OutlinedButton(onClick={
-                if(canvasSize.width>0 && canvasSize.height>0){
-                    val cx=canvasSize.width/2f; val cy=canvasSize.height*0.42f
-                    val rx=canvasSize.width*0.22f; val ry=canvasSize.height*0.10f
-                    val oval=(0..48).map{i->val a=(i/48f)*2f*Math.PI;Offset(cx+rx*kotlin.math.cos(a).toFloat(),cy+ry*kotlin.math.sin(a).toFloat())}
-                    val tail=listOf(Offset(cx-rx*0.45f,cy+ry*0.85f),Offset(cx-rx*0.72f,cy+ry*1.55f),Offset(cx-rx*0.05f,cy+ry*1.02f))
-                    strokes=strokes+MangaStroke(oval,brushColor,brushSize)+MangaStroke(tail,brushColor,brushSize)
-                    redoStrokes=emptyList();message="Speech bubble added. Draw or write inside it."
-                }else message="Wait for the page to load."
-            },modifier=Modifier.weight(1f)){Text("ADD BUBBLE",fontSize=10.sp)}
-            OutlinedButton(onClick={
-                if(canvasSize.width>0 && canvasSize.height>0){
-                    val cx=canvasSize.width/2f;val cy=canvasSize.height/2f
-                    val lines=(0 until 16).map{i->
-                        val a=(i/16f)*2f*Math.PI
-                        val dx=kotlin.math.cos(a).toFloat();val dy=kotlin.math.sin(a).toFloat()
-                        MangaStroke(listOf(Offset(cx+dx*canvasSize.width*0.42f,cy+dy*canvasSize.height*0.42f),Offset(cx+dx*canvasSize.width*0.18f,cy+dy*canvasSize.height*0.18f)),brushColor,brushSize)
+        Text("DIALOGUE & EFFECTS", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        OutlinedTextField(value = dialogue, onValueChange = { dialogue = it.take(90) }, label = { Text("Character dialogue") }, supportingText = { Text("Keep it short for a clean manga bubble · 90 characters max") }, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = {
+                if (canvasSize.width > 0 && canvasSize.height > 0 && dialogue.isNotBlank()) {
+                    val nextY = 0.22f + (bubbles.size % 4) * 0.16f
+                    bubbles = bubbles + MangaBubble(0.5f, nextY.coerceAtMost(0.78f), dialogue.trim())
+                    dialogue = ""
+                    message = "Speech bubble and dialogue added to your page."
+                } else message = "Enter dialogue after the page has loaded."
+            }, modifier = Modifier.weight(1f)) { Text("ADD DIALOGUE BUBBLE", fontSize = 9.sp) }
+            OutlinedButton(onClick = {
+                if (canvasSize.width > 0 && canvasSize.height > 0) {
+                    val cx = canvasSize.width / 2f; val cy = canvasSize.height / 2f
+                    val lines = (0 until 16).map { i ->
+                        val a = (i / 16f) * 2f * Math.PI
+                        val dx = kotlin.math.cos(a).toFloat(); val dy = kotlin.math.sin(a).toFloat()
+                        MangaStroke(listOf(Offset(cx + dx * canvasSize.width * 0.42f, cy + dy * canvasSize.height * 0.42f), Offset(cx + dx * canvasSize.width * 0.18f, cy + dy * canvasSize.height * 0.18f)), brushColor, brushSize)
                     }
-                    strokes=strokes+lines;redoStrokes=emptyList();message="Manga speed-line effect added."
-                }else message="Wait for the page to load."
-            },modifier=Modifier.weight(1f)){Text("SPEED LINES",fontSize=10.sp)}
+                    strokes = strokes + lines; redoStrokes = emptyList(); message = "Manga speed-line effect added."
+                } else message = "Wait for the page to load."
+            }, modifier = Modifier.weight(1f)) { Text("SPEED LINES", fontSize = 10.sp) }
         }
-        Text("BRUSH SIZE · ${brushSize.toInt()}",color=Muted,fontSize=12.sp)
-        Slider(value=brushSize,onValueChange={brushSize=it},valueRange=1f..16f)
-        Text("COLOURS",color=Gold,fontSize=12.sp,fontWeight=FontWeight.Bold)
-        Row(horizontalArrangement=Arrangement.spacedBy(9.dp),modifier=Modifier.fillMaxWidth()){palette.forEach{shade->Box(modifier=Modifier.size(29.dp).background(shade,RoundedCornerShape(50)).border(if(brushColor==shade)3.dp else 1.dp,if(brushColor==shade)Gold else Muted,RoundedCornerShape(50)).clickable{brushColor=shade;tool="PEN"})}}
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
-            OutlinedButton(onClick={
-                if(strokes.isNotEmpty()){redoStrokes=redoStrokes+strokes.last();strokes=strokes.dropLast(1);message="Last stroke undone."}
-            },modifier=Modifier.weight(1f)){Text("UNDO")}
-            OutlinedButton(onClick={
-                if(redoStrokes.isNotEmpty()){strokes=strokes+redoStrokes.last();redoStrokes=redoStrokes.dropLast(1);message="Stroke restored."}
-            },modifier=Modifier.weight(1f),enabled=redoStrokes.isNotEmpty()){Text("REDO")}
-            OutlinedButton(onClick={strokes=emptyList();redoStrokes=emptyList();activePoints=emptyList();message="Page cleared."},modifier=Modifier.weight(1f)){Text("CLEAR")}
+        if (bubbles.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("${bubbles.size} dialogue bubble(s)", color = Muted, fontSize = 12.sp)
+                TextButton(onClick = { bubbles = bubbles.dropLast(1); message = "Last dialogue bubble removed." }) { Text("REMOVE LAST") }
+            }
         }
-        Button(onClick={saveArtwork()},enabled=!saving,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Violet)){
-            if(saving)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White)else Text("SAVE TO PHONE GALLERY · PNG")
+        Text("TOOLS", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf("PEN", "BRUSH", "ERASER").forEach { name ->
+                if (tool == name) Button(onClick = { tool = name }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(name, fontSize = 11.sp) }
+                else OutlinedButton(onClick = { tool = name }, modifier = Modifier.weight(1f)) { Text(name, fontSize = 11.sp) }
+            }
         }
-        Text(message,color=Muted,fontSize=12.sp)
-        Text("Exported pages are saved in Pictures/ArtVault.",color=Muted,fontSize=11.sp)
+        Text("BRUSH SIZE · ${brushSize.toInt()}", color = Muted, fontSize = 12.sp)
+        Slider(value = brushSize, onValueChange = { brushSize = it }, valueRange = 1f..16f)
+        Text("COLOURS", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+            palette.forEach { shade -> Box(modifier = Modifier.size(29.dp).background(shade, RoundedCornerShape(50)).border(if (brushColor == shade) 3.dp else 1.dp, if (brushColor == shade) Gold else Muted, RoundedCornerShape(50)).clickable { brushColor = shade; tool = "PEN" }) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = {
+                if (strokes.isNotEmpty()) { redoStrokes = redoStrokes + strokes.last(); strokes = strokes.dropLast(1); message = "Last stroke undone." }
+                else if (bubbles.isNotEmpty()) { bubbles = bubbles.dropLast(1); message = "Last dialogue bubble undone." }
+            }, modifier = Modifier.weight(1f)) { Text("UNDO") }
+            OutlinedButton(onClick = {
+                if (redoStrokes.isNotEmpty()) { strokes = strokes + redoStrokes.last(); redoStrokes = redoStrokes.dropLast(1); message = "Stroke restored." }
+            }, modifier = Modifier.weight(1f), enabled = redoStrokes.isNotEmpty()) { Text("REDO") }
+            OutlinedButton(onClick = { strokes = emptyList(); redoStrokes = emptyList(); bubbles = emptyList(); activePoints = emptyList(); message = "Page cleared." }, modifier = Modifier.weight(1f)) { Text("CLEAR") }
+        }
+        Button(onClick = { saveArtwork() }, enabled = !saving, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+            if (saving) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White) else Text("SAVE TO PHONE GALLERY · PNG")
+        }
+        Text(message, color = Muted, fontSize = 12.sp)
+        Text("Exported pages are saved in Pictures/ArtVault.", color = Muted, fontSize = 11.sp)
     }
 }
+
 @Composable
 private fun TaskBoard(username: String) {
     val tasks = listOf(
