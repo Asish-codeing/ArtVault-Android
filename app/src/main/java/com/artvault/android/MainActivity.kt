@@ -1,8 +1,11 @@
 package com.artvault.android
 
 import android.os.Bundle
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -55,6 +59,9 @@ import com.artvault.android.data.LoginRequest
 import com.artvault.android.data.PaymentRegistrationRequest
 import com.artvault.android.data.Drawing
 import kotlinx.coroutines.launch
+import okhttp3.MultipartBody
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
 
 private val Ink = Color(0xFF10091F)
 private val Panel = Color(0xFF211638)
@@ -275,7 +282,13 @@ private fun MainDashboard(username: String, status: String) {
     var drawings by remember { mutableStateOf<List<Drawing>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
+    var artworkTitle by remember { mutableStateOf("") }
+    var artworkDescription by remember { mutableStateOf("") }
+    var selectedImage by remember { mutableStateOf<Uri?>(null) }
+    var uploading by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> selectedImage = uri }
 
     fun refreshArtwork() {
         scope.launch {
@@ -339,6 +352,64 @@ private fun MainDashboard(username: String, status: String) {
                     Text(if (selected == "Explore") "COMMUNITY ARTWORK" else "MY GALLERY",
                         color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Spacer(Modifier.height(10.dp))
+                    if (selected == "Gallery") {
+                        OutlinedTextField(
+                            value = artworkTitle, onValueChange = { artworkTitle = it },
+                            label = { Text("Artwork title") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = artworkDescription, onValueChange = { artworkDescription = it },
+                            label = { Text("Description (optional)") }, modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { imagePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (selectedImage == null) "CHOOSE DRAWING" else "IMAGE SELECTED")
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Button(
+                            onClick = {
+                                val uri = selectedImage
+                                if (artworkTitle.isBlank() || uri == null) {
+                                    notice = "Enter a title and choose an image."
+                                    return@Button
+                                }
+                                uploading = true
+                                scope.launch {
+                                    try {
+                                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                            ?: throw IllegalStateException("Unable to read selected image")
+                                        val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                                        val extension = if (mime == "image/png") "png" else "jpg"
+                                        val body = bytes.toRequestBody(mime.toMediaTypeOrNull())
+                                        val part = MultipartBody.Part.createFormData(
+                                            "file", "artvault-" + System.currentTimeMillis() + "." + extension, body
+                                        )
+                                        ApiClient.api.uploadDrawing(
+                                            artworkTitle.trim().toRequestBody("text/plain".toMediaTypeOrNull()),
+                                            artworkDescription.trim().toRequestBody("text/plain".toMediaTypeOrNull()),
+                                            part
+                                        )
+                                        artworkTitle = ""
+                                        artworkDescription = ""
+                                        selectedImage = null
+                                        drawings = ApiClient.api.drawings()
+                                        notice = "Artwork uploaded successfully!"
+                                    } catch (e: Exception) {
+                                        notice = "Upload failed. Check the image and your connection, then try again."
+                                    } finally { uploading = false }
+                                }
+                            },
+                            enabled = !uploading,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Violet)
+                        ) {
+                            if (uploading) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White)
+                            else Text("PUBLISH ARTWORK")
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
                     if (loading) {
                         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = Violet)
