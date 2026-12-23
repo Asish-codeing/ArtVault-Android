@@ -1,0 +1,51 @@
+name: Publish ArtVault Android preview release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-preview-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build installable debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-preview
+          name: ArtVault Android v1.0.0 (Preview)
+          body: |
+            ## ArtVault Android — Preview release
+
+            This is an installable preview build for community testing.
+            It is a **debug-signed APK**, not a production-signed release build.
+
+            Install only if you trust the source. Android may ask you to allow
+            installation from your browser or file manager.
+
+            Features include artwork discovery, gallery, Manga Studio,
+            comments, profiles and XP challenges.
+          files: app/build/outputs/apk/debug/app-debug.apk
+          fail_on_unmatched_files: true
