@@ -43,7 +43,8 @@ data class FreeFireRegistration(
     val status: String,
     val submittedAt: String? = null
 )
-\ndata class LoginRequest(val identity: String, val password: String)
+
+data class LoginRequest(val identity: String, val password: String)
 data class RegisterRequest(
     val username: String,
     val email: String,
@@ -116,7 +117,19 @@ data class ChallengeCompleteResponse(val taskKey: String? = null, val xpAwarded:
 data class LeaderboardEntry(val userId: Long, val username: String, val totalXp: Int, val completedChallenges: Int)
 
 interface ArtVaultApi {
-    @POST("api/tournaments/freefire/register")\n    suspend fun registerFreeFireTeam(@Body request: FreeFireRegistrationRequest): FreeFireRegistration\n\n    @GET("api/tournaments/freefire/admin/registrations")\n    suspend fun freeFireRegistrations(): List<FreeFireRegistration>\n\n    @POST("api/tournaments/freefire/admin/{id}/approve")\n    suspend fun approveFreeFireTeam(@retrofit2.http.Path("id") id: Long): FreeFireRegistration\n\n    @POST("api/tournaments/freefire/admin/{id}/reject")\n    suspend fun rejectFreeFireTeam(@retrofit2.http.Path("id") id: Long): FreeFireRegistration\n\n    @POST("api/auth/login")
+    @POST("api/tournaments/freefire/register")
+    suspend fun registerFreeFireTeam(@Body request: FreeFireRegistrationRequest): FreeFireRegistration
+
+    @GET("api/tournaments/freefire/admin/registrations")
+    suspend fun freeFireRegistrations(): List<FreeFireRegistration>
+
+    @POST("api/tournaments/freefire/admin/{id}/approve")
+    suspend fun approveFreeFireTeam(@retrofit2.http.Path("id") id: Long): FreeFireRegistration
+
+    @POST("api/tournaments/freefire/admin/{id}/reject")
+    suspend fun rejectFreeFireTeam(@retrofit2.http.Path("id") id: Long): FreeFireRegistration
+
+    @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): AuthResponse
 
     @POST("api/auth/logout")
