@@ -1,5 +1,7 @@
 package com.artvault.android
 
+import android.content.Context
+
 import android.os.Bundle
 import android.net.Uri
 import android.content.ContentValues
