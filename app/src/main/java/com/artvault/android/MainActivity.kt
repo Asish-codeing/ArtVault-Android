@@ -228,6 +228,7 @@ private fun ArtVaultApp() {
     } else Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
         Box(Modifier.fillMaxSize()) {
             SmokeBackdrop(Modifier.fillMaxSize())
+            ArtVaultUpdateChecker()
             when (screen) {
             "welcome" -> WelcomeScreen(
                 notice = status,
