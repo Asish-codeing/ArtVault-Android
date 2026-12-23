@@ -55,7 +55,7 @@ private fun readLatestArtVaultUpdate(): ArtVaultUpdate? {
         var digest = ""
         for (index in 0 until assets.length()) {
             val asset = assets.optJSONObject(index) ?: continue
-            if (asset.optString("name") == "app-debug.apk") {
+            if (asset.optString("name") == "app-release.apk") {
                 apkUrl = asset.optString("browser_download_url")
                 digest = asset.optString("digest").removePrefix("sha256:")
                 break
