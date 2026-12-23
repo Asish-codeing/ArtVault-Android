@@ -7,6 +7,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -135,6 +143,13 @@ private fun ArtVaultApp() {
 
 @Composable
 private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () -> Unit) {
+    val motion = rememberInfiniteTransition(label = "welcome-3d-motion")
+    val logoRotation by motion.animateFloat(
+        initialValue = -7f,
+        targetValue = 7f,
+        animationSpec = infiniteRepeatable(animation = tween(2600), repeatMode = RepeatMode.Reverse),
+        label = "logo-rotation"
+    )
     Column(
         modifier = Modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFF28164A), Ink, Color(0xFF090611))))
@@ -143,11 +158,11 @@ private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () ->
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("✦", color = Gold, fontSize = 44.sp)
+        Text("✦", color = Gold, fontSize = 48.sp, modifier = Modifier.graphicsLayer { rotationY = logoRotation; shadowElevation = 18.dp.toPx() })
         Text("ARTVAULT", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
         Text("YOUR ART. YOUR WORLD.", color = Gold, fontSize = 12.sp, letterSpacing = 2.sp)
         Spacer(Modifier.height(28.dp))
-        Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Card(modifier = Modifier.shadow(24.dp, RoundedCornerShape(28.dp)).border(1.dp, Violet.copy(alpha = 0.38f), RoundedCornerShape(28.dp)), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
             Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Create beyond limits", fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
@@ -346,7 +361,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     LaunchedEffect(Unit) { refreshArtwork() }
     LaunchedEffect(role) { refreshPaymentRequests(); refreshAdminUsers() }
 
-    Column(Modifier.fillMaxSize().background(Ink)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1B1032), Ink, Color(0xFF080611))))) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
             Text("ARTVAULT", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Spacer(Modifier.height(18.dp))
@@ -359,7 +374,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             when (selected) {
                 "Home" -> {
                     Spacer(Modifier.height(22.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                    Card(modifier = Modifier.shadow(22.dp, RoundedCornerShape(22.dp)).border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                         Column(Modifier.padding(20.dp)) {
                             Text("Your creative journey", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
@@ -378,7 +393,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         Triple("Manga Studio", "Your manga creation workspace", "Studio")
                     ).forEach { item ->
                         Card(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).shadow(12.dp, RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp)),
                             colors = CardDefaults.cardColors(containerColor = Panel),
                             shape = RoundedCornerShape(16.dp),
                             onClick = { selected = item.third }
