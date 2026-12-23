@@ -90,9 +90,9 @@ data class AdminUser(
     val createdAt: String? = null
 )
 data class MessageResponse(val message: String? = null)
-data class ChallengeProgress(val completedTaskKeys: List<String> = emptyList(), val totalXp: Int = 0)
+data class ChallengeProgress(val completedTaskKeys: List<String> = emptyList(), val totalXp: Int = 0, val weeklyXp: Int = 0, val lifetimeXp: Int = 0, val weekStart: String? = null)
 data class ChallengeCompleteRequest(val taskKey: String)
-data class ChallengeCompleteResponse(val taskKey: String? = null, val xpAwarded: Int = 0, val totalXp: Int = 0)
+data class ChallengeCompleteResponse(val taskKey: String? = null, val xpAwarded: Int = 0, val totalXp: Int = 0, val weeklyXp: Int = 0, val lifetimeXp: Int = 0)
 data class LeaderboardEntry(val userId: Long, val username: String, val totalXp: Int, val completedChallenges: Int)
 
 interface ArtVaultApi {
