@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,6 +60,8 @@ import com.artvault.android.data.ApiClient
 import com.artvault.android.data.LoginRequest
 import com.artvault.android.data.PaymentRegistrationRequest
 import com.artvault.android.data.Drawing
+import com.artvault.android.data.CommentItem
+import com.artvault.android.data.CommentRequest
 import kotlinx.coroutines.launch
 import okhttp3.MultipartBody
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -286,6 +290,10 @@ private fun MainDashboard(username: String, status: String) {
     var artworkDescription by remember { mutableStateOf("") }
     var selectedImage by remember { mutableStateOf<Uri?>(null) }
     var uploading by remember { mutableStateOf(false) }
+    var activeDrawing by remember { mutableStateOf<Drawing?>(null) }
+    var comments by remember { mutableStateOf<List<CommentItem>>(emptyList()) }
+    var newComment by remember { mutableStateOf("") }
+    var commentBusy by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> selectedImage = uri }
@@ -444,6 +452,14 @@ private fun MainDashboard(username: String, status: String) {
                                         Spacer(Modifier.height(5.dp))
                                         Text(drawing.description!!, color = Muted)
                                     }
+                                    TextButton(onClick = {
+                                        activeDrawing = drawing
+                                        newComment = ""
+                                        scope.launch {
+                                            try { comments = ApiClient.api.comments(drawing.id) }
+                                            catch (e: Exception) { notice = "Comments could not be loaded." }
+                                        }
+                                    }) { Text("VIEW / ADD COMMENTS") }
                                 }
                             }
                         }
@@ -493,5 +509,38 @@ private fun MainDashboard(username: String, status: String) {
                 )
             }
         }
+    activeDrawing?.let { drawing ->
+        AlertDialog(
+            onDismissRequest = { activeDrawing = null },
+            title = { Text("Comments · " + drawing.title) },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                    if (comments.isEmpty()) Text("No comments yet.", color = Muted)
+                    comments.forEach { item ->
+                        Text(item.commentText, color = Color.White, modifier = Modifier.padding(vertical = 5.dp))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = newComment, onValueChange = { newComment = it },
+                        label = { Text("Write a comment") }, modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !commentBusy && newComment.isNotBlank(), onClick = {
+                    commentBusy = true
+                    scope.launch {
+                        try {
+                            ApiClient.api.addComment(drawing.id, CommentRequest(newComment.trim()))
+                            comments = ApiClient.api.comments(drawing.id)
+                            newComment = ""
+                        } catch (e: Exception) { notice = "Comment could not be posted." }
+                        finally { commentBusy = false }
+                    }
+                }) { Text("POST") }
+            },
+            dismissButton = { TextButton(onClick = { activeDrawing = null }) { Text("CLOSE") } }
+        )
+    }
     }
 }
