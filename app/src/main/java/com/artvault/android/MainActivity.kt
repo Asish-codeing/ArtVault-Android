@@ -1393,6 +1393,9 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 "Tasks" -> {
                     TaskBoard(username = username)
                 }
+                "FF Tournament" -> {
+                    FreeFireTournamentScreen(isAdmin = role.equals("ADMIN", ignoreCase = true))
+                }
                 "Studio" -> {
                     MangaStudio(onSaved = { awardChallenge("create-manga") })
                 }
@@ -1481,6 +1484,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 Triple("Explore", Icons.Filled.Explore, "Explore"),
                 Triple("Gallery", Icons.Filled.PhotoLibrary, "Gallery"),
                 Triple("Tasks", Icons.Filled.TaskAlt, "Tasks"),
+                Triple("FF Tournament", Icons.Filled.LocalFireDepartment, "FF Tournament"),
                 Triple("Profile", Icons.Filled.Person, "Profile")
             )
             items.forEach { (label, icon, route) ->
