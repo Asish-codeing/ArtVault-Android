@@ -31,18 +31,17 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-preview
-          name: ArtVault Android v1.0.0 (Preview)
+          tag_name: v1.0.${{ github.run_number }}
+          name: ArtVault Android v1.0.${{ github.run_number }}
           body: |
             ## ArtVault Android — Preview release
 
-            This is an installable preview build for community testing.
-            It is a **debug-signed APK**, not a production-signed release build.
+            Version code: ${{ 10000 + github.run_number }}
 
-            Install only if you trust the source. Android may ask you to allow
-            installation from your browser or file manager.
+            This is an installable preview build for community testing.
+            It is debug-signed and is not a production Play Store release.
 
             Features include artwork discovery, gallery, Manga Studio,
-            comments, profiles and XP challenges.
+            comments, profiles, XP challenges, AI tools and in-app update checks.
           files: app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
