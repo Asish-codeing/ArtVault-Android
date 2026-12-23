@@ -51,6 +51,16 @@ data class CommentItem(
 )
 data class CommentResponse(val message: String? = null, val id: Long? = null, val commentText: String? = null)
 data class AdminStatus(val isAdmin: Boolean = false)
+data class PaymentRequestItem(
+    val id: Long,
+    val username: String,
+    val email: String,
+    val amount: Double? = null,
+    val upiTransactionId: String,
+    val status: String,
+    val submittedAt: String? = null
+)
+data class ApprovalResponse(val message: String? = null, val userId: Long? = null, val username: String? = null)
 data class AdminUser(
     val id: Long,
     val username: String,
@@ -89,6 +99,15 @@ interface ArtVaultApi {
 
     @POST("api/comments/{drawingId}")
     suspend fun addComment(@Path("drawingId") drawingId: Long, @Body request: CommentRequest): CommentResponse
+
+    @GET("api/payments/admin/requests")
+    suspend fun paymentRequests(): List<PaymentRequestItem>
+
+    @POST("api/payments/admin/{id}/approve")
+    suspend fun approvePayment(@Path("id") id: Long): ApprovalResponse
+
+    @POST("api/payments/admin/{id}/reject")
+    suspend fun rejectPayment(@Path("id") id: Long): PaymentRequestItem
 
     @GET("api/admin/status")
     suspend fun adminStatus(): AdminStatus
