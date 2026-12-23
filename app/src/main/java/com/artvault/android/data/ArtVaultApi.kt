@@ -42,6 +42,17 @@ data class PaymentRequestSubmission(
     val password: String,
     val upiTransactionId: String
 )
+data class AiRequest(
+    val mode: String,
+    val prompt: String,
+    val imageBase64: String? = null,
+    val mimeType: String? = null
+)
+data class AiResponse(
+    val text: String? = null,
+    val imageBase64: String? = null,
+    val mimeType: String? = null
+)
 data class Drawing(
     val id: Long,
     val title: String,
@@ -97,6 +108,9 @@ interface ArtVaultApi {
     // Registration is not created here; the account is created only after admin payment approval.
     @POST("api/payments/request")
     suspend fun submitPaymentRequest(@Body request: PaymentRequestSubmission): PaymentRequestItem
+
+    @POST("api/ai/generate")
+    suspend fun generateAi(@Body request: AiRequest): AiResponse
 
     @GET("api/drawings")
     suspend fun drawings(): List<Drawing>
