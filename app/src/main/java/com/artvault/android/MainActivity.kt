@@ -67,6 +67,7 @@ import com.artvault.android.data.Drawing
 import com.artvault.android.data.CommentItem
 import com.artvault.android.data.CommentRequest
 import com.artvault.android.data.PaymentRequestItem
+import com.artvault.android.data.AdminUser
 import kotlinx.coroutines.launch
 import okhttp3.MultipartBody
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -301,6 +302,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     var newComment by remember { mutableStateOf("") }
     var commentBusy by remember { mutableStateOf(false) }
     var paymentRequests by remember { mutableStateOf<List<PaymentRequestItem>>(emptyList()) }
+    var adminUsers by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> selectedImage = uri }
@@ -323,8 +325,15 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             catch (e: Exception) { notice = "Admin requests could not be loaded. Please check the admin session." }
         }
     }
+    fun refreshAdminUsers() {
+        if (!role.equals("ADMIN", ignoreCase = true)) return
+        scope.launch {
+            try { adminUsers = ApiClient.api.adminUsers() }
+            catch (e: Exception) { notice = "Admin user list could not be loaded. Please check the admin session." }
+        }
+    }
     LaunchedEffect(Unit) { refreshArtwork() }
-    LaunchedEffect(role) { refreshPaymentRequests() }
+    LaunchedEffect(role) { refreshPaymentRequests(); refreshAdminUsers() }
 
     Column(Modifier.fillMaxSize().background(Ink)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
@@ -543,6 +552,29 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                             }) { Text("REJECT") }
                                         }
                                     }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("MEMBERS", color = Gold, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { refreshAdminUsers() }) { Text("REFRESH") }
+                        }
+                        Text("${adminUsers.size} registered accounts", color = Muted, fontSize = 12.sp)
+                        adminUsers.forEach { user ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                colors = CardDefaults.cardColors(containerColor = Panel),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(user.username, fontWeight = FontWeight.SemiBold)
+                                    Text(user.email, color = Muted, fontSize = 12.sp)
+                                    Text("Role: ${user.role}", color = Gold, fontSize = 12.sp)
                                 }
                             }
                         }
