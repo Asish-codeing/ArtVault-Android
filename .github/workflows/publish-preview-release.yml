@@ -24,9 +24,31 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build installable debug APK
+      - name: Validate release signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ARTVAULT_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ARTVAULT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ARTVAULT_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ARTVAULT_KEY_PASSWORD }}
         run: |
-          gradle assembleDebug
+          test -n "$KEYSTORE_BASE64" || (echo "Missing ARTVAULT_KEYSTORE_BASE64" && exit 1)
+          test -n "$KEYSTORE_PASSWORD" || (echo "Missing ARTVAULT_KEYSTORE_PASSWORD" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "Missing ARTVAULT_KEY_ALIAS" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "Missing ARTVAULT_KEY_PASSWORD" && exit 1)
+
+      - name: Decode permanent signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ARTVAULT_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/artvault-release.jks"
+          echo "ARTVAULT_KEYSTORE_PATH=$RUNNER_TEMP/artvault-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        env:
+          ARTVAULT_KEYSTORE_PASSWORD: ${{ secrets.ARTVAULT_KEYSTORE_PASSWORD }}
+          ARTVAULT_KEY_ALIAS: ${{ secrets.ARTVAULT_KEY_ALIAS }}
+          ARTVAULT_KEY_PASSWORD: ${{ secrets.ARTVAULT_KEY_PASSWORD }}
+        run: gradle assembleRelease
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
@@ -36,10 +58,10 @@ jobs:
           body: |
             ## ArtVault Android — Preview release
 
-            This is an installable preview build for community testing.
-            It is debug-signed and is not a production Play Store release.
+            This is an installable signed preview build for community testing.
+            It is signed with the ArtVault release key. This preview APK is distributed outside Google Play.
 
             Features include artwork discovery, gallery, Manga Studio,
             comments, profiles, XP challenges, AI tools and in-app update checks.
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: app/build/outputs/apk/release/app-release.apk
           fail_on_unmatched_files: true
