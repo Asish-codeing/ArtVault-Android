@@ -365,6 +365,7 @@ private fun AuthScreen(
 private fun MangaStudio() {
     val context = LocalContext.current
     var strokes by remember { mutableStateOf<List<MangaStroke>>(emptyList()) }
+    var redoStrokes by remember { mutableStateOf<List<MangaStroke>>(emptyList()) }
     var activePoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var tool by remember { mutableStateOf("PEN") }
@@ -473,7 +474,7 @@ private fun MangaStudio() {
                 detectDragGestures(
                     onDragStart={activePoints=listOf(it)},
                     onDrag={change,_->change.consume();activePoints=activePoints+change.position},
-                    onDragEnd={if(activePoints.isNotEmpty()){strokes=strokes+MangaStroke(activePoints,if(tool=="ERASER")Color.White else brushColor,if(tool=="ERASER")brushSize*3f else brushSize)};activePoints=emptyList()},
+                    onDragEnd={if(activePoints.isNotEmpty()){strokes=strokes+MangaStroke(activePoints,if(tool=="ERASER")Color.White else brushColor,if(tool=="ERASER")brushSize*3f else brushSize);redoStrokes=emptyList()};activePoints=emptyList()},
                     onDragCancel={activePoints=emptyList()}
                 )
             }) {
@@ -487,13 +488,41 @@ private fun MangaStudio() {
         }
         Text("TOOLS",color=Gold,fontSize=12.sp,fontWeight=FontWeight.Bold)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){listOf("PEN","BRUSH","ERASER").forEach{name->if(tool==name)Button(onClick={tool=name},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text(name,fontSize=11.sp)}else OutlinedButton(onClick={tool=name},modifier=Modifier.weight(1f)){Text(name,fontSize=11.sp)}}}
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
+            OutlinedButton(onClick={
+                if(canvasSize.width>0 && canvasSize.height>0){
+                    val cx=canvasSize.width/2f; val cy=canvasSize.height*0.42f
+                    val rx=canvasSize.width*0.22f; val ry=canvasSize.height*0.10f
+                    val oval=(0..48).map{i->val a=(i/48f)*2f*Math.PI;Offset(cx+rx*kotlin.math.cos(a).toFloat(),cy+ry*kotlin.math.sin(a).toFloat())}
+                    val tail=listOf(Offset(cx-rx*0.45f,cy+ry*0.85f),Offset(cx-rx*0.72f,cy+ry*1.55f),Offset(cx-rx*0.05f,cy+ry*1.02f))
+                    strokes=strokes+MangaStroke(oval,brushColor,brushSize)+MangaStroke(tail,brushColor,brushSize)
+                    redoStrokes=emptyList();message="Speech bubble added. Draw or write inside it."
+                }else message="Wait for the page to load."
+            },modifier=Modifier.weight(1f)){Text("ADD BUBBLE",fontSize=10.sp)}
+            OutlinedButton(onClick={
+                if(canvasSize.width>0 && canvasSize.height>0){
+                    val cx=canvasSize.width/2f;val cy=canvasSize.height/2f
+                    val lines=(0 until 16).map{i->
+                        val a=(i/16f)*2f*Math.PI
+                        val dx=kotlin.math.cos(a).toFloat();val dy=kotlin.math.sin(a).toFloat()
+                        MangaStroke(listOf(Offset(cx+dx*canvasSize.width*0.42f,cy+dy*canvasSize.height*0.42f),Offset(cx+dx*canvasSize.width*0.18f,cy+dy*canvasSize.height*0.18f)),brushColor,brushSize)
+                    }
+                    strokes=strokes+lines;redoStrokes=emptyList();message="Manga speed-line effect added."
+                }else message="Wait for the page to load."
+            },modifier=Modifier.weight(1f)){Text("SPEED LINES",fontSize=10.sp)}
+        }
         Text("BRUSH SIZE · ${brushSize.toInt()}",color=Muted,fontSize=12.sp)
         Slider(value=brushSize,onValueChange={brushSize=it},valueRange=1f..16f)
         Text("COLOURS",color=Gold,fontSize=12.sp,fontWeight=FontWeight.Bold)
         Row(horizontalArrangement=Arrangement.spacedBy(9.dp),modifier=Modifier.fillMaxWidth()){palette.forEach{shade->Box(modifier=Modifier.size(29.dp).background(shade,RoundedCornerShape(50)).border(if(brushColor==shade)3.dp else 1.dp,if(brushColor==shade)Gold else Muted,RoundedCornerShape(50)).clickable{brushColor=shade;tool="PEN"})}}
-        Row(horizontalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.fillMaxWidth()){
-            OutlinedButton(onClick={if(strokes.isNotEmpty())strokes=strokes.dropLast(1);message="Last stroke undone."},modifier=Modifier.weight(1f)){Text("UNDO")}
-            OutlinedButton(onClick={strokes=emptyList();activePoints=emptyList();message="Page cleared."},modifier=Modifier.weight(1f)){Text("CLEAR PAGE")}
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()){
+            OutlinedButton(onClick={
+                if(strokes.isNotEmpty()){redoStrokes=redoStrokes+strokes.last();strokes=strokes.dropLast(1);message="Last stroke undone."}
+            },modifier=Modifier.weight(1f)){Text("UNDO")}
+            OutlinedButton(onClick={
+                if(redoStrokes.isNotEmpty()){strokes=strokes+redoStrokes.last();redoStrokes=redoStrokes.dropLast(1);message="Stroke restored."}
+            },modifier=Modifier.weight(1f),enabled=redoStrokes.isNotEmpty()){Text("REDO")}
+            OutlinedButton(onClick={strokes=emptyList();redoStrokes=emptyList();activePoints=emptyList();message="Page cleared."},modifier=Modifier.weight(1f)){Text("CLEAR")}
         }
         Button(onClick={saveArtwork()},enabled=!saving,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Violet)){
             if(saving)CircularProgressIndicator(Modifier.size(18.dp),color=Color.White)else Text("SAVE TO PHONE GALLERY · PNG")
@@ -509,6 +538,7 @@ private fun TaskBoard(username: String) {
         Triple("create-manga", "Create something new", "Draw a manga page in Manga Studio and save it."),
         Triple("publish-artwork", "Share your creativity", "Publish an original artwork in My Gallery.")
     )
+    val xpRewards = mapOf("explore-community" to 25, "create-manga" to 50, "publish-artwork" to 50)
     val scope = rememberCoroutineScope()
     var completed by remember(username) { mutableStateOf<Set<String>>(emptySet()) }
     var xp by remember(username) { mutableStateOf(0) }
@@ -549,6 +579,18 @@ private fun TaskBoard(username: String) {
             }
         }
         Spacer(Modifier.height(18.dp))
+        Text("XP REWARD TABLE", color = Gold, fontWeight = FontWeight.Bold)
+        Card(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.padding(12.dp)) {
+                tasks.forEach { task ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(task.second, color = Color.White, fontSize = 12.sp)
+                        Text("+${xpRewards[task.first] ?: 0} XP", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+                Text("Maximum available: 125 XP · each challenge counts once", color = Muted, fontSize = 11.sp)
+            }
+        }
         Text("COMMUNITY CHALLENGES", color = Gold, fontWeight = FontWeight.Bold)
         Text("Complete a challenge once to earn server-recorded XP.", color = Muted, fontSize = 12.sp)
         tasks.forEach { task ->
@@ -591,7 +633,7 @@ private fun TaskBoard(username: String) {
                         Text(task.second, fontWeight = FontWeight.SemiBold)
                         Text(task.third, color = Muted, fontSize = 12.sp)
                     }
-                    Text(if (busyTask == task.first) "…" else "+${if (task.first == "explore-community") 25 else 50} XP",
+                    Text(if (busyTask == task.first) "…" else "+${xpRewards[task.first] ?: 0} XP",
                         color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
