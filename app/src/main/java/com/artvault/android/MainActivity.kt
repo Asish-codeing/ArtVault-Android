@@ -448,7 +448,7 @@ private fun MainDashboard(username: String, status: String) {
                                     )
                                     Spacer(Modifier.height(10.dp))
                                     Text(drawing.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                    Text("by \${drawing.artistUsername}", color = Gold, fontSize = 12.sp)
+                                    Text("by ${drawing.artistUsername}", color = Gold, fontSize = 12.sp)
                                     if (!drawing.description.isNullOrBlank()) {
                                         Spacer(Modifier.height(5.dp))
                                         Text(drawing.description!!, color = Muted)
