@@ -102,7 +102,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artvault.android.data.ApiClient
-import com.artvault.android.data.LoginRequest
+import com.artvault.android.data.FreeFireRegistrationRequest\nimport com.artvault.android.data.FreeFireRegistration\nimport com.artvault.android.data.LoginRequest
 import com.artvault.android.data.PaymentRequestSubmission
 import com.artvault.android.data.AiRequest
 import com.artvault.android.data.Drawing
@@ -1009,6 +1009,92 @@ private fun TaskBoard(username: String) {
     }
 }
 
+
+@Composable
+private fun FreeFireTournamentScreen(isAdmin: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var leader by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var member2 by remember { mutableStateOf("") }
+    var member3 by remember { mutableStateOf("") }
+    var member4 by remember { mutableStateOf("") }
+    var transaction by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var registrations by remember { mutableStateOf<List<FreeFireRegistration>>(emptyList()) }
+    val fire = Color(0xFFFF783E)
+    fun refresh() { scope.launch { try { registrations = ApiClient.api.freeFireRegistrations() } catch (_: Exception) { message = "Could not load tournament requests." } } }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Card(Modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(20.dp)).border(1.dp, fire.copy(alpha=.75f), RoundedCornerShape(20.dp)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF201015)), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("🔥 FF 🔥", color = fire, fontSize = 34.sp, fontWeight = FontWeight.Black)
+                Text("FREE FIRE TOURNAMENT", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text("SQUAD REGISTRATION · 4 PLAYERS", color = Color(0xFFFFC7A6), fontSize = 11.sp)
+            }
+        }
+        if (isAdmin) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("TEAM APPROVALS", color = fire, fontWeight = FontWeight.Bold)
+                TextButton(onClick = { refresh() }) { Text("REFRESH") }
+            }
+            LaunchedEffect(Unit) { refresh() }
+            registrations.forEach { team ->
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(team.leaderGameName, color = fire, fontWeight = FontWeight.Bold)
+                        Text("Gmail: ${team.leaderEmail}", color = Color.White)
+                        Text("Players: ${team.memberTwoId} · ${team.memberThreeId} · ${team.memberFourId}", color = Muted, fontSize = 12.sp)
+                        Text("₹${team.amount ?: 120.0} · UPI: ${team.upiTransactionId}", color = Gold, fontSize = 12.sp)
+                        Text("Status: ${team.status}", color = Muted)
+                        if (team.status == "PENDING") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { scope.launch { try { ApiClient.api.approveFreeFireTeam(team.id); message = "Approved. Confirmation email sent to team leader."; refresh() } catch (_: Exception) { message = "Approval/email failed. Check SMTP configuration and server response." } } }, colors = ButtonDefaults.buttonColors(containerColor = fire)) { Text("APPROVE + EMAIL") }
+                            OutlinedButton(onClick = { scope.launch { try { ApiClient.api.rejectFreeFireTeam(team.id); message = "Team rejected."; refresh() } catch (_: Exception) { message = "Could not reject team." } } }) { Text("REJECT") }
+                        }
+                    }
+                }
+            }
+        } else {
+            Text("TEAM LEADER", color = fire, fontWeight = FontWeight.Bold)
+            OutlinedTextField(leader, { leader = it }, label = { Text("Free Fire account name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(email, { email = it }, label = { Text("Team leader Gmail address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Text("SQUAD MEMBERS", color = fire, fontWeight = FontWeight.Bold)
+            OutlinedTextField(member2, { member2 = it }, label = { Text("Player 2 — Free Fire ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(member3, { member3 = it }, label = { Text("Player 3 — Free Fire ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(member4, { member4 = it }, label = { Text("Player 4 — Free Fire ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF24140F))) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("TOURNAMENT ENTRY PAYMENT", color = fire, fontWeight = FontWeight.Bold)
+                    Text("₹30 × 4 players = ₹120", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Pay ₹120 to 9704576603@fam using your UPI app. Admin verifies the payment manually.", color = Muted, fontSize = 12.sp)
+                    Button(onClick = {
+                        val uri = Uri.parse("upi://pay?pa=9704576603%40fam&pn=ArtVault%20Tournament&am=120.00&cu=INR&tn=Free%20Fire%20Tournament")
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) { message = "No UPI app found. Pay using UPI ID 9704576603@fam." }
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = fire)) { Text("PAY ₹120") }
+                }
+            }
+            OutlinedTextField(transaction, { transaction = it }, label = { Text("UPI transaction ID / reference") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Button(enabled = !busy, onClick = {
+                if (listOf(leader,email,member2,member3,member4,transaction).any { it.isBlank() }) { message = "Complete all four player details and payment reference."; return@Button }
+                if (!email.trim().lowercase().endsWith("@gmail.com")) { message = "Enter the team leader's Gmail address."; return@Button }
+                busy = true
+                scope.launch {
+                    try {
+                        ApiClient.api.registerFreeFireTeam(FreeFireRegistrationRequest(leader.trim(),email.trim(),member2.trim(),member3.trim(),member4.trim(),transaction.trim()))
+                        message = "Team submitted! Your registration is pending admin payment verification. Email will arrive after approval."
+                        leader=""; email=""; member2=""; member3=""; member4=""; transaction=""
+                    } catch (e: Exception) { message = "Registration failed. Check your payment reference and connection, then try again." }
+                    finally { busy = false }
+                }
+            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = fire)) {
+                Text(if (busy) "SUBMITTING…" else "SUBMIT TEAM REGISTRATION")
+            }
+        }
+        if (message.isNotBlank()) Text(message, color = Gold, fontSize = 12.sp)
+    }
+}
+
 @Composable
 private fun MainDashboard(username: String, role: String, status: String, onLogout: () -> Unit) {
     val dashboardMotion = rememberInfiniteTransition(label = "dashboard-depth")
@@ -1402,12 +1488,12 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         selected = route
                         if (route == "Explore" || route == "Gallery") refreshArtwork()
                     },
-                    icon = { androidx.compose.material3.Icon(icon, contentDescription = label) },
+                    icon = { if (route == "FF Tournament") Text("🔥FF", fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF783E), fontSize = 12.sp) else androidx.compose.material3.Icon(icon, contentDescription = label) },
                     label = { Text(label) },
                     colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                        selectedIconColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Profile" -> ProfileLilac; else -> HomeCyan },
-                        selectedTextColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Profile" -> ProfileLilac; else -> HomeCyan },
-                        indicatorColor = when (route) { "Explore" -> ExploreBlue.copy(alpha = 0.16f); "Gallery" -> GalleryAmber.copy(alpha = 0.16f); "Tasks" -> TaskGreen.copy(alpha = 0.16f); "Profile" -> ProfileLilac.copy(alpha = 0.16f); else -> HomeCyan.copy(alpha = 0.16f) }
+                        selectedIconColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Profile" -> ProfileLilac; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
+                        selectedTextColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Profile" -> ProfileLilac; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
+                        indicatorColor = when (route) { "Explore" -> ExploreBlue.copy(alpha = 0.16f); "Gallery" -> GalleryAmber.copy(alpha = 0.16f); "Tasks" -> TaskGreen.copy(alpha = 0.16f); "Profile" -> ProfileLilac.copy(alpha = 0.16f); "FF Tournament" -> Color(0xFFFF783E).copy(alpha = 0.16f); else -> HomeCyan.copy(alpha = 0.16f) }
                     )
                 )
             }
