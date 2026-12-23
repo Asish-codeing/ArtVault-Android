@@ -889,7 +889,8 @@ private fun TaskBoard(username: String) {
     val xpRewards = mapOf("explore-community" to 25, "create-manga" to 50, "publish-artwork" to 50, "comment-artwork" to 25, "view-artwork" to 10, "publish-two-artworks" to 40)
     val scope = rememberCoroutineScope()
     var completed by remember(username) { mutableStateOf<Set<String>>(emptySet()) }
-    var xp by remember(username) { mutableStateOf(0) }
+    var weeklyXp by remember(username) { mutableStateOf(0) }
+    var lifetimeXp by remember(username) { mutableStateOf(0) }
     var leaderboard by remember(username) { mutableStateOf<List<com.artvault.android.data.LeaderboardEntry>>(emptyList()) }
     var loading by remember(username) { mutableStateOf(true) }
     var busyTask by remember { mutableStateOf("") }
@@ -901,7 +902,8 @@ private fun TaskBoard(username: String) {
             try {
                 val progress = ApiClient.api.myChallengeProgress()
                 completed = progress.completedTaskKeys.toSet()
-                xp = progress.totalXp
+                weeklyXp = progress.weeklyXp
+                lifetimeXp = progress.lifetimeXp.takeIf { it > 0 } ?: progress.totalXp
                 leaderboard = ApiClient.api.challengeLeaderboard()
                 notice = "Your progress is synced with the ArtVault server."
             } catch (e: Exception) {
@@ -921,9 +923,11 @@ private fun TaskBoard(username: String) {
             shape = RoundedCornerShape(18.dp)
         ) {
             Column(Modifier.padding(18.dp)) {
-                Text("YOUR CREATOR XP", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("$xp XP", color = Gold, fontSize = 32.sp, fontWeight = FontWeight.Black)
-                Text("${completed.size} of ${tasks.size} challenges completed", color = Muted, fontSize = 12.sp)
+                Text("THIS WEEK’S EXP", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("$weeklyXp XP", color = Gold, fontSize = 32.sp, fontWeight = FontWeight.Black)
+                Text("Lifetime EXP: $lifetimeXp XP", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("${completed.size} of ${tasks.size} weekly challenges completed", color = Muted, fontSize = 12.sp)
+                Text("Weekly tasks reset every Monday. Lifetime EXP is never reset.", color = TaskGreen, fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -936,11 +940,11 @@ private fun TaskBoard(username: String) {
                         Text("+${xpRewards[task.first] ?: 0} XP", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
-                Text("Maximum available: 200 XP · each challenge counts once", color = Muted, fontSize = 11.sp)
+                Text("Up to 200 EXP each week · tasks can be completed again next week.", color = Muted, fontSize = 11.sp)
             }
         }
         Text("COMMUNITY CHALLENGES", color = Gold, fontWeight = FontWeight.Bold)
-        Text("XP is awarded automatically when you complete each activity. No manual ticking needed.", color = Muted, fontSize = 12.sp)
+        Text("Complete these activities to earn this week’s EXP. The same challenges become available again every Monday.", color = Muted, fontSize = 12.sp)
         tasks.forEach { task ->
             val isDone = task.first in completed
             Card(
@@ -978,7 +982,7 @@ private fun TaskBoard(username: String) {
             Text(if (loading) "SYNCING…" else "REFRESH XP & LEADERBOARD")
         }
         Spacer(Modifier.height(14.dp))
-        Text("CREATOR LEADERBOARD", color = Gold, fontWeight = FontWeight.Bold)
+        Text("LIFETIME EXP LEADERBOARD", color = Gold, fontWeight = FontWeight.Bold)
         if (leaderboard.isEmpty()) {
             Text("No creator scores yet. Complete a challenge to appear here.", color = Muted, fontSize = 12.sp)
         } else {
@@ -997,7 +1001,7 @@ private fun TaskBoard(username: String) {
                             Text("#${index + 1}  ${entry.username}", fontWeight = FontWeight.SemiBold)
                             Text("${entry.completedChallenges} challenges", color = Muted, fontSize = 11.sp)
                         }
-                        Text("${entry.totalXp} XP", color = Gold, fontWeight = FontWeight.Bold)
+                        Text("${entry.totalXp} EXP", color = Gold, fontWeight = FontWeight.Bold)
                     }
                 }
             }
