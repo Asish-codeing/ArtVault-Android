@@ -537,9 +537,10 @@ private fun TaskBoard(username: String) {
     val tasks = listOf(
         Triple("explore-community", "Explore the community", "Open Explore Art and discover 3 artists."),
         Triple("create-manga", "Create something new", "Draw a manga page in Manga Studio and save it."),
-        Triple("publish-artwork", "Share your creativity", "Publish an original artwork in My Gallery.")
+        Triple("publish-artwork", "Share your creativity", "Publish an original artwork in My Gallery."),
+        Triple("comment-artwork", "Support another artist", "Post a thoughtful comment on an artwork.")
     )
-    val xpRewards = mapOf("explore-community" to 25, "create-manga" to 50, "publish-artwork" to 50)
+    val xpRewards = mapOf("explore-community" to 25, "create-manga" to 50, "publish-artwork" to 50, "comment-artwork" to 25)
     val scope = rememberCoroutineScope()
     var completed by remember(username) { mutableStateOf<Set<String>>(emptySet()) }
     var xp by remember(username) { mutableStateOf(0) }
@@ -1122,6 +1123,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                             ApiClient.api.addComment(drawing.id, CommentRequest(newComment.trim()))
                             comments = ApiClient.api.comments(drawing.id)
                             newComment = ""
+                            awardChallenge("comment-artwork")
                         } catch (e: Exception) { notice = "Comment could not be posted." }
                         finally { commentBusy = false }
                     }
