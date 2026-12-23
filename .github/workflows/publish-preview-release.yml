@@ -36,8 +36,6 @@ jobs:
           body: |
             ## ArtVault Android — Preview release
 
-            Version code: ${{ 10000 + github.run_number }}
-
             This is an installable preview build for community testing.
             It is debug-signed and is not a production Play Store release.
 
