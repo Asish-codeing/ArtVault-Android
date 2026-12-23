@@ -33,8 +33,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import coil.compose.AsyncImage
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.artvault.android.data.ApiClient
 import com.artvault.android.data.LoginRequest
 import com.artvault.android.data.PaymentRegistrationRequest
+import com.artvault.android.data.Drawing
 import kotlinx.coroutines.launch
 
 private val Ink = Color(0xFF10091F)
@@ -269,47 +272,135 @@ private fun AuthScreen(
 @Composable
 private fun MainDashboard(username: String, status: String) {
     var selected by remember { mutableStateOf("Home") }
+    var drawings by remember { mutableStateOf<List<Drawing>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    fun refreshArtwork() {
+        scope.launch {
+            loading = true
+            try {
+                drawings = ApiClient.api.drawings()
+                notice = ""
+            } catch (e: Exception) {
+                notice = "Artwork could not be loaded. Please check your connection and sign-in session."
+            } finally { loading = false }
+        }
+    }
+    LaunchedEffect(Unit) { refreshArtwork() }
+
     Column(Modifier.fillMaxSize().background(Ink)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
             Text("ARTVAULT", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Spacer(Modifier.height(18.dp))
             Text("Welcome, $username", fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text(status, color = Muted)
-            Spacer(Modifier.height(22.dp))
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("Your creative journey", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            if (notice.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Text(notice, color = Gold, fontSize = 12.sp)
+            }
+            when (selected) {
+                "Home" -> {
+                    Spacer(Modifier.height(22.dp))
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                        Column(Modifier.padding(20.dp)) {
+                            Text("Your creative journey", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Explore artwork shared by the community and build your own gallery.", color = Muted)
+                            Spacer(Modifier.height(16.dp))
+                            Button(onClick = { selected = "Explore"; refreshArtwork() },
+                                colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("EXPLORE ART") }
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Text("YOUR WORKSPACE", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    listOf(
+                        Triple("Explore Art", "Discover drawings from the community", "Explore"),
+                        Triple("My Gallery", "Your uploaded artwork", "Gallery"),
+                        Triple("Tasks & XP", "Community challenges and rankings", "Tasks"),
+                        Triple("Manga Studio", "Your manga creation workspace", "Studio")
+                    ).forEach { item ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel),
+                            shape = RoundedCornerShape(16.dp),
+                            onClick = { selected = item.third }
+                        ) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(item.first, fontWeight = FontWeight.SemiBold)
+                                Text(item.second, color = Muted, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+                "Explore", "Gallery" -> {
+                    Spacer(Modifier.height(18.dp))
+                    Text(if (selected == "Explore") "COMMUNITY ARTWORK" else "MY GALLERY",
+                        color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Spacer(Modifier.height(10.dp))
+                    if (loading) {
+                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = Violet)
+                        }
+                    } else {
+                        val visible = if (selected == "Gallery") {
+                            drawings.filter { it.artistUsername.equals(username, ignoreCase = true) }
+                        } else drawings
+                        if (visible.isEmpty()) {
+                            Text(
+                                if (selected == "Gallery") "Your gallery is waiting for its first artwork."
+                                else "No community artwork is available yet.",
+                                color = Muted, modifier = Modifier.padding(vertical = 22.dp)
+                            )
+                        }
+                        visible.forEach { drawing ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                                colors = CardDefaults.cardColors(containerColor = Panel),
+                                shape = RoundedCornerShape(18.dp)
+                            ) {
+                                Column(Modifier.padding(12.dp)) {
+                                    AsyncImage(
+                                        model = drawing.imageUrl,
+                                        contentDescription = drawing.title,
+                                        modifier = Modifier.fillMaxWidth().height(210.dp)
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(drawing.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text("by \${drawing.artistUsername}", color = Gold, fontSize = 12.sp)
+                                    if (!drawing.description.isNullOrBlank()) {
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(drawing.description!!, color = Muted)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    OutlinedButton(onClick = { refreshArtwork() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("REFRESH ARTWORK")
+                    }
+                }
+                "Tasks" -> {
+                    Spacer(Modifier.height(18.dp))
+                    Text("TASKS & XP", color = Gold, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
-                    Text("Explore artwork, grow your gallery and take on community challenges.", color = Muted)
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = { selected = "Explore" }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
-                        Text("EXPLORE ART")
-                    }
+                    Text("Community challenges and XP rankings are planned for the next development stage.", color = Muted)
+                }
+                "Studio" -> {
+                    Spacer(Modifier.height(18.dp))
+                    Text("MANGA STUDIO", color = Gold, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("The drawing canvas, manga page layouts and save tools are still being developed.", color = Muted)
+                }
+                "Profile" -> {
+                    Spacer(Modifier.height(18.dp))
+                    Text("MY PROFILE", color = Gold, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Username: $username", color = Muted)
+                    Text("ArtVault member", color = Muted)
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            Text("YOUR WORKSPACE", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Spacer(Modifier.height(10.dp))
-            listOf(
-                Triple("My Gallery", "Your personal artwork collection", "Gallery"),
-                Triple("Tasks & XP", "Task and points preview", "Tasks"),
-                Triple("Manga Studio", "Creative workspace preview", "Studio"),
-                Triple("My Profile", "Account and membership preview", "Profile")
-            ).forEach { item ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                    colors = CardDefaults.cardColors(containerColor = Panel),
-                    shape = RoundedCornerShape(16.dp),
-                    onClick = { selected = item.third }
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(item.first, fontWeight = FontWeight.SemiBold)
-                        Text(item.second, color = Muted, fontSize = 13.sp)
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text("Selected: $selected. Live artwork, uploads, tasks and studio tools are still being connected.", color = Gold, fontSize = 12.sp)
         }
         NavigationBar(containerColor = Panel) {
             val items = listOf(
@@ -322,7 +413,10 @@ private fun MainDashboard(username: String, status: String) {
             items.forEach { (label, icon, route) ->
                 NavigationBarItem(
                     selected = selected == route,
-                    onClick = { selected = route },
+                    onClick = {
+                        selected = route
+                        if (route == "Explore" || route == "Gallery") refreshArtwork()
+                    },
                     icon = { androidx.compose.material3.Icon(icon, contentDescription = label) },
                     label = { Text(label) }
                 )
