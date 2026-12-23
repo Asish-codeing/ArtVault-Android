@@ -892,14 +892,17 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                                 catch (e: Exception) { notice = "Comments could not be loaded." }
                                             }
                                         }) { Text("COMMENTS") }
-                                        if (role.equals("ADMIN", ignoreCase = true) ||
-                                            drawing.artistUsername.equals(username, ignoreCase = true)) {
-                                            TextButton(
-                                                enabled = !deletingDrawing,
-                                                onClick = { pendingDeleteDrawing = drawing }
-                                            ) {
-                                                Text("DELETE ART", color = Color(0xFFFF7777))
-                                            }
+                                    }
+                                    if (role.equals("ADMIN", ignoreCase = true) ||
+                                        drawing.artistUsername.equals(username, ignoreCase = true)) {
+                                        Spacer(Modifier.height(6.dp))
+                                        OutlinedButton(
+                                            enabled = !deletingDrawing,
+                                            onClick = { pendingDeleteDrawing = drawing },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF7777))
+                                        ) {
+                                            Text("DELETE THIS ARTWORK")
                                         }
                                     }
                                 }
