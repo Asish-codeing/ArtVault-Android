@@ -1,6 +1,8 @@
 package com.artvault.android.data
 
-import okhttp3.JavaNetCookieJar
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
@@ -14,8 +16,10 @@ import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.Part
 import retrofit2.http.Path
-import java.net.CookieManager
-import java.net.CookiePolicy
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
 
 private const val BASE_URL = "https://artvault-backend-w0nl.onrender.com/"
 
@@ -133,21 +137,110 @@ interface ArtVaultApi {
     suspend fun deleteDrawing(@Path("id") id: Long): MessageResponse
 }
 
-object ApiClient {
-    private val cookieManager = CookieManager().apply { setCookiePolicy(CookiePolicy.ACCEPT_ALL) }
-    private val client = OkHttpClient.Builder()
-        .cookieJar(JavaNetCookieJar(cookieManager))
-        // Render's free instance may need time to wake from idle.
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        .callTimeout(150, TimeUnit.SECONDS)
-        .build()
+private class PersistentCookieJar(context: Context) : CookieJar {
+    private val preferences: SharedPreferences =
+        context.getSharedPreferences("artvault_http_session", Context.MODE_PRIVATE)
+    private val lock = Any()
+    private var cookies: List<Cookie> = readCookies()
 
-    val api: ArtVaultApi = Retrofit.Builder()
-        .baseUrl(BASE_URL)
-        .client(client)
-        .addConverterFactory(GsonConverterFactory.create())
-        .build()
-        .create(ArtVaultApi::class.java)
+    override fun saveFromResponse(url: HttpUrl, newCookies: List<Cookie>) {
+        synchronized(lock) {
+            val now = System.currentTimeMillis()
+            val updated = cookies.filter { it.expiresAt > now && newCookies.none { fresh ->
+                fresh.name == it.name && fresh.domain == it.domain && fresh.path == it.path
+            } } + newCookies.filter { it.expiresAt > now }
+            cookies = updated
+            writeCookies(updated)
+        }
+    }
+
+    override fun loadForRequest(url: HttpUrl): List<Cookie> = synchronized(lock) {
+        cookies = cookies.filter { it.expiresAt > System.currentTimeMillis() }
+        writeCookies(cookies)
+        cookies.filter { it.matches(url) }
+    }
+
+    fun clear() = synchronized(lock) {
+        cookies = emptyList()
+        preferences.edit().remove("cookies").apply()
+    }
+
+    private fun readCookies(): List<Cookie> {
+        val raw = preferences.getString("cookies", null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.getJSONObject(index)
+                    val builder = Cookie.Builder()
+                        .name(item.getString("name"))
+                        .value(item.getString("value"))
+                        .path(item.optString("path", "/"))
+                    if (item.optBoolean("hostOnly", false)) {
+                        builder.hostOnlyDomain(item.getString("domain"))
+                    } else {
+                        builder.domain(item.getString("domain"))
+                    }
+                    if (item.has("expiresAt")) builder.expiresAt(item.getLong("expiresAt"))
+                    if (item.optBoolean("secure")) builder.secure()
+                    if (item.optBoolean("httpOnly")) builder.httpOnly()
+                    builder.build().takeIf { it.expiresAt > System.currentTimeMillis() }?.let(::add)
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun writeCookies(values: List<Cookie>) {
+        val array = JSONArray()
+        values.forEach { cookie ->
+            array.put(JSONObject().apply {
+                put("name", cookie.name)
+                put("value", cookie.value)
+                put("domain", cookie.domain)
+                put("path", cookie.path)
+                put("hostOnly", cookie.hostOnly)
+                put("expiresAt", cookie.expiresAt)
+                put("secure", cookie.secure)
+                put("httpOnly", cookie.httpOnly)
+            })
+        }
+        preferences.edit().putString("cookies", array.toString()).apply()
+    }
+}
+
+object ApiClient {
+    private lateinit var cookieJar: PersistentCookieJar
+    private lateinit var apiInstance: ArtVaultApi
+
+    fun initialize(context: Context) {
+        if (::apiInstance.isInitialized) return
+        cookieJar = PersistentCookieJar(context.applicationContext)
+        val client = OkHttpClient.Builder()
+            .cookieJar(cookieJar)
+            // Render's free instance may need time to wake from idle.
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(120, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(150, TimeUnit.SECONDS)
+            .build()
+
+        apiInstance = Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .client(client)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(ArtVaultApi::class.java)
+    }
+
+    val api: ArtVaultApi
+        get() {
+            check(::apiInstance.isInitialized) { "ApiClient must be initialized before use." }
+            return apiInstance
+        }
+
+    fun clearSession() {
+        if (::cookieJar.isInitialized) cookieJar.clear()
+    }
 }
