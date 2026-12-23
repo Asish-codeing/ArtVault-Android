@@ -3,6 +3,10 @@ package com.artvault.android
 import android.os.Bundle
 import android.net.Uri
 import android.content.ContentValues
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.widget.Toast
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -439,7 +443,33 @@ private fun AuthScreen(
                     Spacer(Modifier.height(6.dp))
                     Text("Pay ₹20 to the official ArtVault FamApp account, then enter the UPI transaction/reference ID below. Your account will be created only after an administrator verifies the payment.", color = Muted)
                     Spacer(Modifier.height(10.dp))
-                    Text("Payment QR is not currently available in the verified app assets. Do not scan an unverified QR or send money to an unknown account.", color = Color(0xFFFFC078), fontSize = 12.sp)
+                    Text("Pay to this FamApp UPI ID:", color = Muted, fontSize = 12.sp)
+                    Text("9704576603@fam", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    val context = LocalContext.current
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("ArtVault UPI ID", "9704576603@fam"))
+                                Toast.makeText(context, "UPI ID copied", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("COPY UPI ID") }
+                        Button(
+                            onClick = {
+                                val paymentUri = Uri.parse("upi://pay?pa=9704576603%40fam&pn=ArtVault&am=20.00&cu=INR&tn=ArtVault%20registration")
+                                val paymentIntent = Intent(Intent.ACTION_VIEW, paymentUri)
+                                try {
+                                    context.startActivity(Intent.createChooser(paymentIntent, "Pay ArtVault ₹20"))
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "No UPI app found. Copy the UPI ID and pay manually.", Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Violet)
+                        ) { Text("PAY ₹20 NOW") }
+                    }
+                    Text("After paying, enter the UPI transaction/reference ID below. Your account is created only after an administrator verifies the payment.", color = Color(0xFFFFC078), fontSize = 12.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
