@@ -315,6 +315,19 @@ private fun AuthScreen(
 
 @Composable
 private fun MainDashboard(username: String, role: String, status: String, onLogout: () -> Unit) {
+    val dashboardMotion = rememberInfiniteTransition(label = "dashboard-depth")
+    val heroTilt by dashboardMotion.animateFloat(
+        initialValue = -1.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(animation = tween(3200), repeatMode = RepeatMode.Reverse),
+        label = "hero-tilt"
+    )
+    val heroFloat by dashboardMotion.animateFloat(
+        initialValue = 0f,
+        targetValue = 7f,
+        animationSpec = infiniteRepeatable(animation = tween(2400), repeatMode = RepeatMode.Reverse),
+        label = "hero-float"
+    )
     var selected by remember { mutableStateOf("Home") }
     var drawings by remember { mutableStateOf<List<Drawing>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -374,7 +387,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             when (selected) {
                 "Home" -> {
                     Spacer(Modifier.height(22.dp))
-                    Card(modifier = Modifier.shadow(22.dp, RoundedCornerShape(22.dp)).border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                    Card(modifier = Modifier.graphicsLayer { rotationX = heroTilt; translationY = -heroFloat; cameraDistance = 22f * density }.shadow(26.dp, RoundedCornerShape(22.dp)).border(1.dp, Violet.copy(alpha = 0.55f), RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                         Column(Modifier.padding(20.dp)) {
                             Text("Your creative journey", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
@@ -393,7 +406,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         Triple("Manga Studio", "Your manga creation workspace", "Studio")
                     ).forEach { item ->
                         Card(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).shadow(12.dp, RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp)),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer { rotationX = 1.2f; translationZ = 5.dp.toPx(); cameraDistance = 24f * density }.shadow(14.dp, RoundedCornerShape(16.dp)).border(1.dp, Violet.copy(alpha = 0.16f), RoundedCornerShape(16.dp)),
                             colors = CardDefaults.cardColors(containerColor = Panel),
                             shape = RoundedCornerShape(16.dp),
                             onClick = { selected = item.third }
@@ -485,7 +498,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         }
                         visible.forEach { drawing ->
                             Card(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer { rotationX = 0.8f; cameraDistance = 26f * density }.shadow(14.dp, RoundedCornerShape(18.dp)).border(1.dp, Violet.copy(alpha = 0.18f), RoundedCornerShape(18.dp)),
                                 colors = CardDefaults.cardColors(containerColor = Panel),
                                 shape = RoundedCornerShape(18.dp)
                             ) {
