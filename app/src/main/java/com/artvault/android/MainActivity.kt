@@ -104,17 +104,17 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 import java.io.IOException
 
-private val Ink = Color(0xFF10091F)
-private val Panel = Color(0xFF1B303A)
-private val Violet = Color(0xFF27A879)
-private val Gold = Color(0xFF9CCEFF)
-private val HomeCyan = Color(0xFF58C9D8)
-private val ExploreBlue = Color(0xFF6BA8F0)
-private val GalleryAmber = Color(0xFFFFB86B)
-private val TaskGreen = Color(0xFF55C99A)
-private val StudioPink = Color(0xFFE68CB8)
-private val ProfileLilac = Color(0xFF9FB8EE)
-private val Muted = Color(0xFFB9C8CC)
+private val Ink = Color(0xFF08090D)
+private val Panel = Color(0xFF191317)
+private val Violet = Color(0xFFE32636)
+private val Gold = Color(0xFFFFA3A3)
+private val HomeCyan = Color(0xFFFF5B66)
+private val ExploreBlue = Color(0xFFFF3448)
+private val GalleryAmber = Color(0xFFFF8A65)
+private val TaskGreen = Color(0xFFE85D75)
+private val StudioPink = Color(0xFFFF6B81)
+private val ProfileLilac = Color(0xFFD68A9A)
+private val Muted = Color(0xFFC9B9BD)
 
 private data class MangaStroke(
     val points: List<Offset>,
@@ -179,7 +179,9 @@ private fun ArtVaultApp() {
             }
         }
     } else Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
-        when (screen) {
+        Box(Modifier.fillMaxSize()) {
+            SmokeBackdrop(Modifier.fillMaxSize())
+            when (screen) {
             "welcome" -> WelcomeScreen(
                 notice = status,
                 onLogin = { screen = "login" },
@@ -200,7 +202,73 @@ private fun ArtVaultApp() {
                 onMessage = { status = it }
             )
             else -> MainDashboard(username = username, role = accountRole, status = status, onLogout = { ApiClient.clearSession(); username = ""; accountRole = "USER"; status = "You have been logged out."; screen = "welcome" })
+            }
         }
+    }
+}
+
+
+@Composable
+private fun SmokeBackdrop(modifier: Modifier = Modifier) {
+    val motion = rememberInfiniteTransition(label = "red-smoke-depth")
+    val drift by motion.animateFloat(
+        initialValue = -0.12f,
+        targetValue = 0.12f,
+        animationSpec = infiniteRepeatable(animation = tween(7200), repeatMode = RepeatMode.Reverse),
+        label = "smoke-drift"
+    )
+    val rise by motion.animateFloat(
+        initialValue = 0.08f,
+        targetValue = -0.10f,
+        animationSpec = infiniteRepeatable(animation = tween(9800), repeatMode = RepeatMode.Reverse),
+        label = "smoke-rise"
+    )
+    Canvas(modifier = modifier) {
+        drawRect(Color(0xFF07070A))
+        val w = size.width
+        val h = size.height
+        val puffs = listOf(
+            Triple(0.12f, 0.20f, 0.34f),
+            Triple(0.86f, 0.30f, 0.30f),
+            Triple(0.20f, 0.70f, 0.38f),
+            Triple(0.88f, 0.82f, 0.40f),
+            Triple(0.52f, 0.48f, 0.26f),
+            Triple(0.48f, 0.96f, 0.32f)
+        )
+        puffs.forEachIndexed { index, puff ->
+            val wave = if (index % 2 == 0) drift else -drift
+            val cx = w * (puff.first + wave)
+            val cy = h * (puff.second + rise * (if (index % 2 == 0) 1f else -1f))
+            val radius = w * puff.third
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0x66FF263F),
+                        Color(0x35C8102E),
+                        Color(0x16A30B22),
+                        Color.Transparent
+                    ),
+                    center = Offset(cx, cy),
+                    radius = radius
+                ),
+                radius = radius,
+                center = Offset(cx, cy)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x24FF8290), Color.Transparent),
+                    center = Offset(cx - radius * 0.18f, cy - radius * 0.22f),
+                    radius = radius * 0.62f
+                ),
+                radius = radius * 0.62f,
+                center = Offset(cx - radius * 0.18f, cy - radius * 0.22f)
+            )
+        }
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0x22000000), Color.Transparent, Color(0x55000000))
+            )
+        )
     }
 }
 
@@ -215,7 +283,7 @@ private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () ->
     )
     Column(
         modifier = Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF28164A), Ink, Color(0xFF090611))))
+             .background(Color.Transparent)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 26.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -790,12 +858,12 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     }
     LaunchedEffect(role) { refreshPaymentRequests(); refreshAdminUsers() }
 
-    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFF8FCFA), Color(0xFFE5F6EF), Color(0xFFE8F3FF), Color(0xFFF7F9FF))))) {
+    Column(Modifier.fillMaxSize().background(Color.Transparent)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
-            Text("ANIDN", color = Color(0xFF16845F), fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+            Text("ANIDN", color = Color(0xFFFF5B66), fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             Spacer(Modifier.height(18.dp))
-            Text("Welcome, $username", color = Color(0xFF18343D), fontSize = 27.sp, fontWeight = FontWeight.Bold)
-            Text(status, color = Color(0xFF526C75))
+            Text("Welcome, $username", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text(status, color = Muted)
             if (notice.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
                 Text(notice, color = Gold, fontSize = 12.sp)
@@ -1117,7 +1185,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             onDismissRequest = { viewingDrawing = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF10232B)) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF10090D)) {
                 Column(Modifier.fillMaxSize().padding(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
