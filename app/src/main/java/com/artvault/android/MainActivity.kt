@@ -313,7 +313,15 @@ private fun MainDashboard(username: String, role: String, status: String) {
             } finally { loading = false }
         }
     }
-    fun refreshPaymentRequests() {\n        if (!role.equals("ADMIN", ignoreCase = true)) return\n        scope.launch {\n            try { paymentRequests = ApiClient.api.paymentRequests() }\n            catch (e: Exception) { notice = "Admin requests could not be loaded. Please check the admin session." }\n        }\n    }\n    LaunchedEffect(Unit) { refreshArtwork() }\n    LaunchedEffect(role) { refreshPaymentRequests() }
+    fun refreshPaymentRequests() {
+        if (!role.equals("ADMIN", ignoreCase = true)) return
+        scope.launch {
+            try { paymentRequests = ApiClient.api.paymentRequests() }
+            catch (e: Exception) { notice = "Admin requests could not be loaded. Please check the admin session." }
+        }
+    }
+    LaunchedEffect(Unit) { refreshArtwork() }
+    LaunchedEffect(role) { refreshPaymentRequests() }
 
     Column(Modifier.fillMaxSize().background(Ink)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
