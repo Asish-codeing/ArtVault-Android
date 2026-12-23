@@ -12,8 +12,9 @@ android {
         applicationId = "com.artvault.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        val releaseNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+        versionCode = 10000 + releaseNumber
+        versionName = if (releaseNumber > 0) "1.0.$releaseNumber" else "1.0.0-dev"
     }
 
     buildFeatures { compose = true }
