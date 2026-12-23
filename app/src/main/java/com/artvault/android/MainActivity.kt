@@ -653,6 +653,8 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     var selectedImage by remember { mutableStateOf<Uri?>(null) }
     var uploading by remember { mutableStateOf(false) }
     var activeDrawing by remember { mutableStateOf<Drawing?>(null) }
+    var pendingDeleteDrawing by remember { mutableStateOf<Drawing?>(null) }
+    var deletingDrawing by remember { mutableStateOf(false) }
     var comments by remember { mutableStateOf<List<CommentItem>>(emptyList()) }
     var newComment by remember { mutableStateOf("") }
     var commentBusy by remember { mutableStateOf(false) }
@@ -831,14 +833,29 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                         Spacer(Modifier.height(5.dp))
                                         Text(drawing.description!!, color = Muted)
                                     }
-                                    TextButton(onClick = {
-                                        activeDrawing = drawing
-                                        newComment = ""
-                                        scope.launch {
-                                            try { comments = ApiClient.api.comments(drawing.id) }
-                                            catch (e: Exception) { notice = "Comments could not be loaded." }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        TextButton(onClick = {
+                                            activeDrawing = drawing
+                                            newComment = ""
+                                            scope.launch {
+                                                try { comments = ApiClient.api.comments(drawing.id) }
+                                                catch (e: Exception) { notice = "Comments could not be loaded." }
+                                            }
+                                        }) { Text("VIEW / ADD COMMENTS") }
+                                        if (role.equals("ADMIN", ignoreCase = true) ||
+                                            drawing.artistUsername.equals(username, ignoreCase = true)) {
+                                            TextButton(
+                                                enabled = !deletingDrawing,
+                                                onClick = { pendingDeleteDrawing = drawing }
+                                            ) {
+                                                Text("DELETE ART", color = Color(0xFFFF7777))
+                                            }
                                         }
-                                    }) { Text("VIEW / ADD COMMENTS") }
+                                    }
                                 }
                             }
                         }
@@ -951,6 +968,34 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 )
             }
         }
+    pendingDeleteDrawing?.let { drawing ->
+        AlertDialog(
+            onDismissRequest = { if (!deletingDrawing) pendingDeleteDrawing = null },
+            title = { Text("Delete artwork?") },
+            text = { Text("“${drawing.title}” will be permanently removed from ArtVault. This cannot be undone.") },
+            confirmButton = {
+                TextButton(enabled = !deletingDrawing, onClick = {
+                    deletingDrawing = true
+                    scope.launch {
+                        try {
+                            ApiClient.api.deleteDrawing(drawing.id)
+                            drawings = ApiClient.api.drawings()
+                            if (activeDrawing?.id == drawing.id) activeDrawing = null
+                            notice = "Artwork deleted successfully."
+                            pendingDeleteDrawing = null
+                        } catch (e: Exception) {
+                            notice = "Could not delete artwork. Check your login session and try again."
+                        } finally {
+                            deletingDrawing = false
+                        }
+                    }
+                }) { Text(if (deletingDrawing) "DELETING…" else "DELETE", color = Color(0xFFFF7777)) }
+            },
+            dismissButton = {
+                TextButton(enabled = !deletingDrawing, onClick = { pendingDeleteDrawing = null }) { Text("CANCEL") }
+            }
+        )
+    }
     activeDrawing?.let { drawing ->
         AlertDialog(
             onDismissRequest = { activeDrawing = null },
