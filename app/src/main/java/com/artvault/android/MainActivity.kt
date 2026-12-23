@@ -742,7 +742,8 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             catch (e: Exception) { notice = "Admin user list could not be loaded. Please check the admin session." }
         }
     }
-    LaunchedEffect(Unit) { refreshArtwork() }    LaunchedEffect(selected, drawings, loading) {
+    LaunchedEffect(Unit) { refreshArtwork() }
+    LaunchedEffect(selected, drawings, loading) {
         if (selected == "Explore" && !loading &&
             drawings.map { it.artistUsername }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.size >= 3
         ) {
