@@ -102,7 +102,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artvault.android.data.ApiClient
-import com.artvault.android.data.FreeFireRegistrationRequest\nimport com.artvault.android.data.FreeFireRegistration\nimport com.artvault.android.data.LoginRequest
+import com.artvault.android.data.FreeFireRegistrationRequest
+import com.artvault.android.data.FreeFireRegistration
+import com.artvault.android.data.LoginRequest
 import com.artvault.android.data.PaymentRequestSubmission
 import com.artvault.android.data.AiRequest
 import com.artvault.android.data.Drawing
