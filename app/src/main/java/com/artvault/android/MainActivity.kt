@@ -4,6 +4,8 @@ import android.os.Bundle
 import android.net.Uri
 import android.content.ContentValues
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.graphics.Paint as NativePaint
 import android.graphics.Path as NativePath
 import android.os.Build
@@ -18,6 +20,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -86,6 +89,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
@@ -96,6 +100,7 @@ import androidx.compose.ui.unit.sp
 import com.artvault.android.data.ApiClient
 import com.artvault.android.data.LoginRequest
 import com.artvault.android.data.PaymentRequestSubmission
+import com.artvault.android.data.AiRequest
 import com.artvault.android.data.Drawing
 import com.artvault.android.data.CommentItem
 import com.artvault.android.data.CommentRequest
@@ -523,7 +528,72 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     var dialogue by remember { mutableStateOf("Write dialogue here") }
     var message by remember { mutableStateOf("Choose a layout, add dialogue and start drawing.") }
     var saving by remember { mutableStateOf(false) }
+    var aiMode by remember { mutableStateOf("SKETCH_TO_ANIME") }
+    var aiPrompt by remember { mutableStateOf("") }
+    var aiImageBase64 by remember { mutableStateOf<String?>(null) }
+    var aiMimeType by remember { mutableStateOf("image/jpeg") }
+    var aiOutputBase64 by remember { mutableStateOf<String?>(null) }
+    var aiOutputMime by remember { mutableStateOf("image/png") }
+    var aiText by remember { mutableStateOf("") }
+    var aiBusy by remember { mutableStateOf(false) }
+    var aiMessage by remember { mutableStateOf("Choose an AI tool to get started.") }
+    val aiScope = rememberCoroutineScope()
+    val aiImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IOException("Could not read selected image.")
+                if (bytes.size > 6 * 1024 * 1024) throw IOException("Please choose an image smaller than 6 MB.")
+                aiImageBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                aiMimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
+                aiOutputBase64 = null
+                aiMessage = "Image ready for AI processing."
+            } catch (e: Exception) {
+                aiImageBase64 = null
+                aiMessage = e.message ?: "Could not load that image."
+            }
+        }
+    }
+    val aiOutputBitmap = remember(aiOutputBase64) {
+        aiOutputBase64?.let {
+            try {
+                val bytes = Base64.decode(it, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            } catch (_: Exception) { null }
+        }
+    }
     val palette = listOf(Color(0xFF17131F), Color(0xFFEF4444), Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFF9333EA), Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF6B7280))
+
+    fun runAi() {
+        if (aiPrompt.isBlank()) { aiMessage = "Describe what you want the AI to create."; return }
+        if ((aiMode == "SKETCH_TO_ANIME" || aiMode == "AI_COLORING") && aiImageBase64 == null) {
+            aiMessage = "Choose a sketch or line-art image first."; return
+        }
+        aiBusy = true
+        aiMessage = "ArtVault AI is working…"
+        aiText = ""
+        aiOutputBase64 = null
+        aiScope.launch {
+            try {
+                val result = ApiClient.api.generateAi(
+                    AiRequest(aiMode, aiPrompt.trim(), aiImageBase64, aiMimeType)
+                )
+                aiText = result.text.orEmpty()
+                aiOutputBase64 = result.imageBase64
+                aiOutputMime = result.mimeType ?: "image/png"
+                aiMessage = if (result.imageBase64 != null) "AI artwork generated. Review it below." else "AI response ready."
+            } catch (e: HttpException) {
+                val detail = e.response()?.errorBody()?.string()?.take(260)
+                aiMessage = detail?.takeIf { it.isNotBlank() } ?: "AI request failed (HTTP ${e.code()})."
+            } catch (e: IOException) {
+                aiMessage = "Could not connect to ArtVault AI. Check your internet connection."
+            } catch (e: Exception) {
+                aiMessage = e.message?.take(180) ?: "AI request failed."
+            } finally {
+                aiBusy = false
+            }
+        }
+    }
 
     fun saveArtwork() {
         if (canvasSize.width <= 0 || canvasSize.height <= 0) { message = "Drawing page is not ready yet."; return }
@@ -621,6 +691,50 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("MANGA STUDIO", color = StudioPink, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text("A creator's desk: build panels, ink your scene and give characters a voice.", color = Muted, fontSize = 13.sp)
+        Card(modifier = Modifier.fillMaxWidth().border(1.dp, Gold.copy(alpha = 0.35f), RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111E32))) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("✦ AI MANGA STUDIO", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Sketch-to-anime · Character creator · Manga assistant · AI colouring", color = Muted, fontSize = 12.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("SKETCH_TO_ANIME" to "SKETCH → ANIME", "CHARACTER_CREATOR" to "CHARACTER", "MANGA_ASSISTANT" to "STORY ASSISTANT", "AI_COLORING" to "AI COLOURING").chunked(2).forEach { group ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            group.forEach { (key, label) ->
+                                if (aiMode == key) Button(onClick = { aiMode = key }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(label, fontSize = 9.sp) }
+                                else OutlinedButton(onClick = { aiMode = key }, modifier = Modifier.weight(1f)) { Text(label, fontSize = 9.sp) }
+                            }
+                        }
+                    }
+                }
+                if (aiMode == "SKETCH_TO_ANIME" || aiMode == "AI_COLORING") {
+                    OutlinedButton(onClick = { aiImagePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (aiImageBase64 == null) "SELECT SKETCH / LINE ART" else "CHANGE SELECTED IMAGE")
+                    }
+                    Text(if (aiImageBase64 == null) "An image is required for this tool." else "Image selected and ready.", color = Muted, fontSize = 11.sp)
+                }
+                OutlinedTextField(
+                    value = aiPrompt, onValueChange = { aiPrompt = it.take(3000) },
+                    label = { Text(when (aiMode) {
+                        "SKETCH_TO_ANIME" -> "Describe the anime finish you want"
+                        "CHARACTER_CREATOR" -> "Describe your original character"
+                        "AI_COLORING" -> "Describe the colours and mood"
+                        else -> "Describe your story, scene or dialogue request"
+                    }) },
+                    minLines = 2, modifier = Modifier.fillMaxWidth()
+                )
+                Button(onClick = { runAi() }, enabled = !aiBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                    if (aiBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White) else Text("GENERATE WITH AI")
+                }
+                Text(aiMessage, color = Muted, fontSize = 11.sp)
+                if (aiOutputBitmap != null) {
+                    Image(bitmap = aiOutputBitmap!!.asImageBitmap(), contentDescription = "Generated ArtVault AI artwork", modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit)
+                }
+                if (aiText.isNotBlank()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1424)), modifier = Modifier.fillMaxWidth()) {
+                        Text(aiText, color = Color.White, modifier = Modifier.padding(12.dp), fontSize = 13.sp)
+                    }
+                }
+            }
+        }
         Text("PAGE TEMPLATES", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf(listOf(1, 2, 3), listOf(4, 5, 6)).forEach { group ->
