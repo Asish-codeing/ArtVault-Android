@@ -95,7 +95,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artvault.android.data.ApiClient
 import com.artvault.android.data.LoginRequest
-import com.artvault.android.data.PaymentRegistrationRequest
+import com.artvault.android.data.RegisterRequest
 import com.artvault.android.data.Drawing
 import com.artvault.android.data.CommentItem
 import com.artvault.android.data.CommentRequest
@@ -390,7 +390,6 @@ private fun AuthScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
-    var upiTransactionId by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -401,7 +400,7 @@ private fun AuthScreen(
         Text("ART VAULT", color = Gold, fontSize = 13.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(14.dp))
         Text(if (register) "Join the community" else "Welcome back", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text(if (register) "Request your ₹20 membership." else "Sign in with your ArtVault username or email.", color = Muted)
+        Text(if (register) "Create your free artist account. No payment required." else "Sign in with your ArtVault username or email.", color = Muted)
         Spacer(Modifier.height(26.dp))
         OutlinedTextField(
             value = username, onValueChange = { username = it },
@@ -427,43 +426,13 @@ private fun AuthScreen(
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = upiTransactionId, onValueChange = { upiTransactionId = it },
-                label = { Text("₹20 UPI transaction ID") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(14.dp))
-            Text("STEP 1 · PAY ₹20", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Spacer(Modifier.height(8.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth().border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    AsyncImage(
-                        model = "https://raw.githubusercontent.com/Asish-codeing/ArtVault/main/famapp-qr.png",
-                        contentDescription = "Official ArtVault membership payment QR code",
-                        modifier = Modifier.size(230.dp)
-                    )
-                    Text("Scan the original ArtVault QR code using your UPI app.", color = Color(0xFF241A35), fontSize = 12.sp)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text("STEP 2 · ENTER THE UPI TRANSACTION ID", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Spacer(Modifier.height(6.dp))
-            Text("After paying ₹20, enter the transaction reference above. Your membership stays pending until an ArtVault admin verifies the payment.", color = Muted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(20.dp))
         Button(
             onClick = {
                 val cleanName = username.trim()
                 if (cleanName.isBlank() || password.isBlank() ||
-                    (register && (email.isBlank() || confirmPassword.isBlank() || upiTransactionId.isBlank()))) {
+                    (register && (email.isBlank() || confirmPassword.isBlank()))) {
                     onMessage("Please complete all required fields.")
                     return@Button
                 }
@@ -479,21 +448,14 @@ private fun AuthScreen(
                     onMessage("Passwords do not match.")
                     return@Button
                 }
-                if (register && upiTransactionId.trim().length < 4) {
-                    onMessage("Please enter a valid UPI transaction ID.")
-                    return@Button
-                }
                 busy = true
                 scope.launch {
                     try {
                         if (register) {
-                            val result = ApiClient.api.requestMembershipRegistration(
-                                PaymentRegistrationRequest(cleanName, email.trim(), password, upiTransactionId.trim())
+                            val result = ApiClient.api.register(
+                                RegisterRequest(cleanName, email.trim(), password)
                             )
-                            onRegistrationSubmitted(
-                                result.message ?: result.detail ?:
-                                "Membership request submitted. An admin must verify your ₹20 payment."
-                            )
+                            onSuccess(result.username ?: cleanName, result.role ?: "USER")
                         } else {
                             val result = ApiClient.api.login(LoginRequest(cleanName, password))
                             onSuccess(result.username ?: cleanName, result.role ?: "USER")
@@ -518,8 +480,8 @@ private fun AuthScreen(
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.width(20.dp).height(20.dp), color = Color.White)
                 Spacer(Modifier.width(10.dp))
-                Text(if (register) "SUBMITTING..." else "CONNECTING TO SERVER...")
-            } else Text(if (register) "SUBMIT MEMBERSHIP REQUEST" else "LOG IN")
+                Text(if (register) "CREATING ACCOUNT..." else "CONNECTING TO SERVER...")
+            } else Text(if (register) "CREATE FREE ACCOUNT" else "LOG IN")
         }
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("BACK") }
