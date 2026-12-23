@@ -29,8 +29,10 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -104,17 +106,17 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 import java.io.IOException
 
-private val Ink = Color(0xFF08090D)
-private val Panel = Color(0xFF191317)
-private val Violet = Color(0xFFE32636)
-private val Gold = Color(0xFFFFA3A3)
-private val HomeCyan = Color(0xFFFF5B66)
-private val ExploreBlue = Color(0xFFFF3448)
-private val GalleryAmber = Color(0xFFFF8A65)
-private val TaskGreen = Color(0xFFE85D75)
-private val StudioPink = Color(0xFFFF6B81)
-private val ProfileLilac = Color(0xFFD68A9A)
-private val Muted = Color(0xFFC9B9BD)
+private val Ink = Color(0xFF050A14)
+private val Panel = Color(0xFF101C30)
+private val Violet = Color(0xFF3478D4)
+private val Gold = Color(0xFF9CCBFF)
+private val HomeCyan = Color(0xFF65B8FF)
+private val ExploreBlue = Color(0xFF4D9BFF)
+private val GalleryAmber = Color(0xFF8CB9F0)
+private val TaskGreen = Color(0xFF65C5D8)
+private val StudioPink = Color(0xFF8DABFF)
+private val ProfileLilac = Color(0xFFB2C8F5)
+private val Muted = Color(0xFFB5C5DA)
 
 private data class MangaStroke(
     val points: List<Offset>,
@@ -224,7 +226,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
         label = "smoke-rise"
     )
     Canvas(modifier = modifier) {
-        drawRect(Color(0xFF07070A))
+        drawRect(Color(0xFF040914))
         val w = size.width
         val h = size.height
         val puffs = listOf(
@@ -246,9 +248,9 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0x66FF263F),
-                        Color(0x35C8102E),
-                        Color(0x16A30B22),
+                        Color(0x66529DFF),
+                        Color(0x35416CC2),
+                        Color(0x16304F91),
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),
@@ -259,7 +261,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x24FF8290), Color(0x12FF4058), Color.Transparent),
+                    colors = listOf(Color(0x245FA8F0), Color(0x12FF4058), Color.Transparent),
                     center = Offset(cx - radius * 0.18f, cy - radius * 0.22f),
                     radius = radius * 0.62f
                 ),
@@ -269,7 +271,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             // Offset shadow and highlight layers create a deeper, rolling smoke volume.
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x28FF203B), Color(0x12A90020), Color.Transparent),
+                    colors = listOf(Color(0x284078C9), Color(0x12243F78), Color.Transparent),
                     center = Offset(cx + radius * 0.16f, cy + radius * 0.18f),
                     radius = radius * 0.78f
                 ),
@@ -278,7 +280,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x1EFFA0AA), Color.Transparent),
+                    colors = listOf(Color(0x1E9CCBFF), Color.Transparent),
                     center = Offset(cx - radius * 0.28f, cy - radius * 0.30f),
                     radius = radius * 0.30f
                 ),
@@ -312,7 +314,7 @@ private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () ->
         verticalArrangement = Arrangement.Center
     ) {
         Text("✦", color = Gold, fontSize = 48.sp, modifier = Modifier.graphicsLayer { rotationY = logoRotation; shadowElevation = 18.dp.toPx() })
-        Text("ART VAULT", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, color = Color(0xFFFF4658))
+        Text("ART VAULT", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, color = Color(0xFF78B8FF))
         Text("YOUR ART. YOUR WORLD.", color = Gold, fontSize = 12.sp, letterSpacing = 2.sp)
         Spacer(Modifier.height(28.dp))
         Card(modifier = Modifier.shadow(24.dp, RoundedCornerShape(28.dp)).border(1.dp, Violet.copy(alpha = 0.38f), RoundedCornerShape(28.dp)), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
@@ -805,6 +807,8 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
         label = "hero-float"
     )
     var selected by remember { mutableStateOf("Home") }
+    var workspaceExpanded by remember { mutableStateOf(false) }
+    val workspaceShift by animateDpAsState(targetValue = if (workspaceExpanded) 30.dp else 0.dp, animationSpec = tween(520), label = "workspace-scroll-shift")
     var drawings by remember { mutableStateOf<List<Drawing>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
@@ -882,7 +886,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
 
     Column(Modifier.fillMaxSize().background(Color.Transparent)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
-            Text("ART VAULT", color = Color(0xFFFF5B66), fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+            Text("ART VAULT", color = Color(0xFF78B8FF), fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             Spacer(Modifier.height(18.dp))
             Text("Welcome, $username", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text(status, color = Muted)
@@ -907,20 +911,36 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     Text("YOUR WORKSPACE", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     listOf(
                         Triple("Explore Art", "Discover drawings from the community", "Explore"),
+                        Triple("Manga Studio", "Tap to open your creative workspace", "Studio"),
                         Triple("My Gallery", "Your uploaded artwork", "Gallery"),
-                        Triple("Tasks & XP", "Community challenges and rankings", "Tasks"),
-                        Triple("Manga Studio", "Your manga creation workspace", "Studio")
-                    ).forEach { item ->
+                        Triple("Tasks & XP", "Community challenges and rankings", "Tasks")
+                    ).forEachIndexed { index, item ->
+                        val isStudio = item.third == "Studio"
                         val workspaceAccent = when (item.third) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; else -> StudioPink }
+                        val slideDown = if (workspaceExpanded && !isStudio) workspaceShift else 0.dp
                         Card(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer { rotationX = 1.2f; cameraDistance = 24f * density }.shadow(14.dp, RoundedCornerShape(16.dp)).border(1.dp, workspaceAccent.copy(alpha = 0.48f), RoundedCornerShape(16.dp)),
-                            colors = CardDefaults.cardColors(containerColor = Panel),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer {
+                                translationY = slideDown.toPx()
+                                rotationX = if (isStudio) -2.5f else 1.2f
+                                scaleX = if (isStudio && workspaceExpanded) 1.035f else 1f
+                                scaleY = if (isStudio && workspaceExpanded) 1.035f else 1f
+                                cameraDistance = 22f * density
+                            }.shadow(if (isStudio) 22.dp else 14.dp, RoundedCornerShape(16.dp))
+                                .border(if (isStudio) 2.dp else 1.dp, workspaceAccent.copy(alpha = if (isStudio) 0.85f else 0.48f), RoundedCornerShape(16.dp)),
+                            colors = CardDefaults.cardColors(containerColor = if (isStudio) Color(0xFF142B4A) else Panel),
                             shape = RoundedCornerShape(16.dp),
-                            onClick = { selected = item.third }
+                            onClick = {
+                                if (isStudio) workspaceExpanded = !workspaceExpanded
+                                selected = item.third
+                            }
                         ) {
-                            Column(Modifier.padding(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp)) {
                                 Text(item.first, color = workspaceAccent, fontWeight = FontWeight.Bold)
                                 Text(item.second, color = Muted, fontSize = 13.sp)
+                                if (isStudio && workspaceExpanded) {
+                                    Spacer(Modifier.height(7.dp))
+                                    Text("✦  3D WORKSPACE OPEN  ·  TAP AGAIN TO FOLD", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
