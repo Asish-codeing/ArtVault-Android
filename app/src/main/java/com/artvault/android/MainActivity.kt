@@ -95,7 +95,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artvault.android.data.ApiClient
 import com.artvault.android.data.LoginRequest
-import com.artvault.android.data.RegisterRequest
+import com.artvault.android.data.PaymentRequestSubmission
 import com.artvault.android.data.Drawing
 import com.artvault.android.data.CommentItem
 import com.artvault.android.data.CommentRequest
@@ -390,6 +390,7 @@ private fun AuthScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
+    var upiTransactionId by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -400,7 +401,7 @@ private fun AuthScreen(
         Text("ART VAULT", color = Gold, fontSize = 13.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(14.dp))
         Text(if (register) "Join the community" else "Welcome back", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text(if (register) "Create your free artist account. No payment required." else "Sign in with your ArtVault username or email.", color = Muted)
+        Text(if (register) "Registration requires a ₹20 payment and admin approval." else "Sign in with your ArtVault username or email.", color = Muted)
         Spacer(Modifier.height(26.dp))
         OutlinedTextField(
             value = username, onValueChange = { username = it },
@@ -426,13 +427,29 @@ private fun AuthScreen(
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth()
             )
+            Spacer(Modifier.height(16.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17243A)), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("REGISTRATION FEE · ₹20", color = Gold, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Pay ₹20 to the official ArtVault FamApp account, then enter the UPI transaction/reference ID below. Your account will be created only after an administrator verifies the payment.", color = Muted)
+                    Spacer(Modifier.height(10.dp))
+                    Text("Payment QR is not currently available in the verified app assets. Do not scan an unverified QR or send money to an unknown account.", color = Color(0xFFFFC078), fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = upiTransactionId, onValueChange = { upiTransactionId = it.trim() },
+                label = { Text("UPI transaction / reference ID") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
         Spacer(Modifier.height(20.dp))
         Button(
             onClick = {
                 val cleanName = username.trim()
                 if (cleanName.isBlank() || password.isBlank() ||
-                    (register && (email.isBlank() || confirmPassword.isBlank()))) {
+                    (register && (email.isBlank() || confirmPassword.isBlank() || upiTransactionId.isBlank()))) {
                     onMessage("Please complete all required fields.")
                     return@Button
                 }
@@ -452,10 +469,12 @@ private fun AuthScreen(
                 scope.launch {
                     try {
                         if (register) {
-                            val result = ApiClient.api.register(
-                                RegisterRequest(cleanName, email.trim(), password)
+                            val result = ApiClient.api.submitPaymentRequest(
+                                PaymentRequestSubmission(cleanName, email.trim(), password, upiTransactionId.trim())
                             )
-                            onSuccess(result.username ?: cleanName, result.role ?: "USER")
+                            onRegistrationSubmitted(
+                                "Payment request submitted. Status: ${result.status ?: "PENDING"}. ArtVault will create your account after an admin verifies the ₹20 payment."
+                            )
                         } else {
                             val result = ApiClient.api.login(LoginRequest(cleanName, password))
                             onSuccess(result.username ?: cleanName, result.role ?: "USER")
@@ -480,8 +499,8 @@ private fun AuthScreen(
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.width(20.dp).height(20.dp), color = Color.White)
                 Spacer(Modifier.width(10.dp))
-                Text(if (register) "CREATING ACCOUNT..." else "CONNECTING TO SERVER...")
-            } else Text(if (register) "CREATE FREE ACCOUNT" else "LOG IN")
+                Text(if (register) "SUBMITTING PAYMENT..." else "CONNECTING TO SERVER...")
+            } else Text(if (register) "SUBMIT ₹20 PAYMENT" else "LOG IN")
         }
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("BACK") }
