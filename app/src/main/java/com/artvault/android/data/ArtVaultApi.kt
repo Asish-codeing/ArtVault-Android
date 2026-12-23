@@ -1,12 +1,18 @@
 package com.artvault.android.data
 
 import okhttp3.JavaNetCookieJar
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
+import retrofit2.http.Path
 import java.net.CookieManager
 import java.net.CookiePolicy
 
@@ -25,29 +31,77 @@ data class AuthResponse(
     val role: String? = null,
     val userId: Long? = null
 )
-data class PaymentRegistrationResponse(
-    val message: String? = null,
-    val detail: String? = null
+data class PaymentRegistrationResponse(val message: String? = null, val detail: String? = null)
+data class Drawing(
+    val id: Long,
+    val title: String,
+    val description: String? = null,
+    val imageUrl: String,
+    val ownerUserId: Long,
+    val artistUsername: String,
+    val uploadedAt: String? = null
 )
+data class CommentRequest(val commentText: String)
+data class CommentItem(
+    val id: Long,
+    val drawingId: Long,
+    val userId: Long,
+    val commentText: String,
+    val createdAt: String? = null
+)
+data class CommentResponse(val message: String? = null, val id: Long? = null, val commentText: String? = null)
+data class AdminStatus(val isAdmin: Boolean = false)
+data class AdminUser(
+    val id: Long,
+    val username: String,
+    val email: String,
+    val role: String,
+    val createdAt: String? = null
+)
+data class MessageResponse(val message: String? = null)
 
 interface ArtVaultApi {
     @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): AuthResponse
 
-    @POST("api/payments/request")
-    suspend fun requestMembershipRegistration(
-        @Body request: PaymentRegistrationRequest
-    ): PaymentRegistrationResponse
+    @POST("api/auth/logout")
+    suspend fun logout(): MessageResponse
 
     @GET("api/auth/me")
     suspend fun currentUser(): AuthResponse
+
+    @POST("api/payments/request")
+    suspend fun requestMembershipRegistration(@Body request: PaymentRegistrationRequest): PaymentRegistrationResponse
+
+    @GET("api/drawings")
+    suspend fun drawings(): List<Drawing>
+
+    @Multipart
+    @POST("api/drawings/upload")
+    suspend fun uploadDrawing(
+        @Part("title") title: RequestBody,
+        @Part("description") description: RequestBody,
+        @Part file: MultipartBody.Part
+    ): MessageResponse
+
+    @GET("api/comments/{drawingId}")
+    suspend fun comments(@Path("drawingId") drawingId: Long): List<CommentItem>
+
+    @POST("api/comments/{drawingId}")
+    suspend fun addComment(@Path("drawingId") drawingId: Long, @Body request: CommentRequest): CommentResponse
+
+    @GET("api/admin/status")
+    suspend fun adminStatus(): AdminStatus
+
+    @GET("api/admin/users")
+    suspend fun adminUsers(): List<AdminUser>
+
+    @DELETE("api/drawings/{id}")
+    suspend fun deleteDrawing(@Path("id") id: Long): MessageResponse
 }
 
 object ApiClient {
-    private val cookieManager = CookieManager().apply {
-        setCookiePolicy(CookiePolicy.ACCEPT_ALL)
-    }
-
+    private val cookieManager = CookieManager().apply { setCookiePolicy(CookiePolicy.ACCEPT_ALL) }
     private val client = OkHttpClient.Builder()
         .cookieJar(JavaNetCookieJar(cookieManager))
         .build()
