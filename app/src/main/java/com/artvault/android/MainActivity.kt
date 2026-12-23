@@ -125,7 +125,7 @@ private fun ArtVaultApp() {
                 onRegistrationSubmitted = { message -> status = message; screen = "welcome" },
                 onMessage = { status = it }
             )
-            else -> MainDashboard(username = username, role = accountRole, status = status)
+            else -> MainDashboard(username = username, role = accountRole, status = status, onLogout = { username = ""; accountRole = "USER"; status = "You have been logged out."; screen = "welcome" })
         }
     }
 }
@@ -287,7 +287,7 @@ private fun AuthScreen(
 }
 
 @Composable
-private fun MainDashboard(username: String, role: String, status: String) {
+private fun MainDashboard(username: String, role: String, status: String, onLogout: () -> Unit) {
     var selected by remember { mutableStateOf("Home") }
     var drawings by remember { mutableStateOf<List<Drawing>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -501,6 +501,20 @@ private fun MainDashboard(username: String, role: String, status: String) {
                     Spacer(Modifier.height(8.dp))
                     Text("Username: $username", color = Muted)
                     Text("Account role: $role", color = Muted)
+                    Spacer(Modifier.height(18.dp))
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    ApiClient.api.logout()
+                                    onLogout()
+                                } catch (e: Exception) {
+                                    notice = "Logout could not be confirmed. Please check your connection and try again."
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("LOG OUT") }
                     if (role.equals("ADMIN", ignoreCase = true)) {
                         Spacer(Modifier.height(18.dp))
                         Text("MEMBERSHIP REQUESTS", color = Gold, fontWeight = FontWeight.Bold)
