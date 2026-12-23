@@ -406,7 +406,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         Triple("Manga Studio", "Your manga creation workspace", "Studio")
                     ).forEach { item ->
                         Card(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer { rotationX = 1.2f; translationZ = 5.dp.toPx(); cameraDistance = 24f * density }.shadow(14.dp, RoundedCornerShape(16.dp)).border(1.dp, Violet.copy(alpha = 0.16f), RoundedCornerShape(16.dp)),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer { rotationX = 1.2f; cameraDistance = 24f * density }.shadow(14.dp, RoundedCornerShape(16.dp)).border(1.dp, Violet.copy(alpha = 0.16f), RoundedCornerShape(16.dp)),
                             colors = CardDefaults.cardColors(containerColor = Panel),
                             shape = RoundedCornerShape(16.dp),
                             onClick = { selected = item.third }
