@@ -63,6 +63,7 @@ import com.artvault.android.data.PaymentRegistrationRequest
 import com.artvault.android.data.Drawing
 import com.artvault.android.data.CommentItem
 import com.artvault.android.data.CommentRequest
+import com.artvault.android.data.PaymentRequestItem
 import kotlinx.coroutines.launch
 import okhttp3.MultipartBody
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -97,6 +98,7 @@ class MainActivity : ComponentActivity() {
 private fun ArtVaultApp() {
     var screen by remember { mutableStateOf("welcome") }
     var username by remember { mutableStateOf("") }
+    var accountRole by remember { mutableStateOf("USER") }
     var status by remember { mutableStateOf("") }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
@@ -109,7 +111,7 @@ private fun ArtVaultApp() {
             "login" -> AuthScreen(
                 register = false,
                 onBack = { screen = "welcome" },
-                onSuccess = { name -> username = name; screen = "home"; status = "Welcome back, $name!" },
+                onSuccess = { name, role -> username = name; accountRole = role; screen = "home"; status = "Welcome back, $name!" },
                 onRegistrationSubmitted = { message -> status = message; screen = "welcome" },
                 onMessage = { status = it }
             )
@@ -120,7 +122,7 @@ private fun ArtVaultApp() {
                 onRegistrationSubmitted = { message -> status = message; screen = "welcome" },
                 onMessage = { status = it }
             )
-            else -> MainDashboard(username = username, status = status)
+            else -> MainDashboard(username = username, role = accountRole, status = status)
         }
     }
 }
@@ -168,7 +170,7 @@ private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () ->
 private fun AuthScreen(
     register: Boolean,
     onBack: () -> Unit,
-    onSuccess: (String) -> Unit,
+    onSuccess: (String, String) -> Unit,
     onRegistrationSubmitted: (String) -> Unit,
     onMessage: (String) -> Unit
 ) {
@@ -260,7 +262,7 @@ private fun AuthScreen(
                             )
                         } else {
                             val result = ApiClient.api.login(LoginRequest(cleanName, password))
-                            onSuccess(result.username ?: cleanName)
+                            onSuccess(result.username ?: cleanName, result.role ?: "USER")
                         }
                     } catch (e: Exception) {
                         onMessage("Request failed. Check your details and the ArtVault backend, then try again.")
@@ -282,7 +284,7 @@ private fun AuthScreen(
 }
 
 @Composable
-private fun MainDashboard(username: String, status: String) {
+private fun MainDashboard(username: String, role: String, status: String) {
     var selected by remember { mutableStateOf("Home") }
     var drawings by remember { mutableStateOf<List<Drawing>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -295,6 +297,7 @@ private fun MainDashboard(username: String, status: String) {
     var comments by remember { mutableStateOf<List<CommentItem>>(emptyList()) }
     var newComment by remember { mutableStateOf("") }
     var commentBusy by remember { mutableStateOf(false) }
+    var paymentRequests by remember { mutableStateOf<List<PaymentRequestItem>>(emptyList()) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> selectedImage = uri }
@@ -310,7 +313,7 @@ private fun MainDashboard(username: String, status: String) {
             } finally { loading = false }
         }
     }
-    LaunchedEffect(Unit) { refreshArtwork() }
+    fun refreshPaymentRequests() {\n        if (!role.equals("ADMIN", ignoreCase = true)) return\n        scope.launch {\n            try { paymentRequests = ApiClient.api.paymentRequests() }\n            catch (e: Exception) { notice = "Admin requests could not be loaded. Please check the admin session." }\n        }\n    }\n    LaunchedEffect(Unit) { refreshArtwork() }\n    LaunchedEffect(role) { refreshPaymentRequests() }
 
     Column(Modifier.fillMaxSize().background(Ink)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
@@ -486,7 +489,39 @@ private fun MainDashboard(username: String, status: String) {
                     Text("MY PROFILE", color = Gold, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Text("Username: $username", color = Muted)
-                    Text("ArtVault member", color = Muted)
+                    Text("Account role: $role", color = Muted)
+                    if (role.equals("ADMIN", ignoreCase = true)) {
+                        Spacer(Modifier.height(18.dp))
+                        Text("MEMBERSHIP REQUESTS", color = Gold, fontWeight = FontWeight.Bold)
+                        paymentRequests.forEach { request ->
+                            Card(Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                colors = CardDefaults.cardColors(containerColor = Panel),
+                                shape = RoundedCornerShape(14.dp)) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(request.username, fontWeight = FontWeight.Bold)
+                                    Text(request.email, color = Muted, fontSize = 12.sp)
+                                    Text("UPI reference: " + request.upiTransactionId, color = Gold, fontSize = 12.sp)
+                                    Text("Status: " + request.status + " · Amount: ₹" + (request.amount ?: 20.0), color = Muted, fontSize = 12.sp)
+                                    if (request.status.equals("PENDING", ignoreCase = true)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(onClick = {
+                                                scope.launch {
+                                                    try { ApiClient.api.approvePayment(request.id); refreshPaymentRequests(); notice = "Membership approved and account created." }
+                                                    catch (e: Exception) { notice = "Approval failed. Verify the payment before approving." }
+                                                }
+                                            }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("APPROVE") }
+                                            OutlinedButton(onClick = {
+                                                scope.launch {
+                                                    try { ApiClient.api.rejectPayment(request.id); refreshPaymentRequests() }
+                                                    catch (e: Exception) { notice = "Could not reject this request." }
+                                                }
+                                            }) { Text("REJECT") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
