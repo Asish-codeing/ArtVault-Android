@@ -505,9 +505,9 @@ private fun MangaStudio() {
 @Composable
 private fun TaskBoard(username: String) {
     val tasks = listOf(
-        Triple("explore-community", "Explore the community", "Open Explore Art and discover 3 artists.", 25),
-        Triple("create-manga", "Create something new", "Draw a manga page in Manga Studio and save it.", 50),
-        Triple("publish-artwork", "Share your creativity", "Publish an original artwork in My Gallery.", 50)
+        Triple("explore-community", "Explore the community", "Open Explore Art and discover 3 artists."),
+        Triple("create-manga", "Create something new", "Draw a manga page in Manga Studio and save it."),
+        Triple("publish-artwork", "Share your creativity", "Publish an original artwork in My Gallery.")
     )
     val scope = rememberCoroutineScope()
     var completed by remember(username) { mutableStateOf<Set<String>>(emptySet()) }
@@ -591,7 +591,7 @@ private fun TaskBoard(username: String) {
                         Text(task.second, fontWeight = FontWeight.SemiBold)
                         Text(task.third, color = Muted, fontSize = 12.sp)
                     }
-                    Text(if (busyTask == task.first) "…" else "+${task.fourth} XP",
+                    Text(if (busyTask == task.first) "…" else "+${if (task.first == "explore-community") 25 else 50} XP",
                         color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
