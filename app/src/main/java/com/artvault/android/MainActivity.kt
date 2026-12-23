@@ -248,7 +248,7 @@ private fun ArtVaultApp() {
 
 @Composable
 private fun SmokeBackdrop(modifier: Modifier = Modifier) {
-    val motion = rememberInfiniteTransition(label = "red-smoke-depth")
+    val motion = rememberInfiniteTransition(label = "midnight-blue-smoke-depth")
     val drift by motion.animateFloat(
         initialValue = -0.12f,
         targetValue = 0.12f,
@@ -297,7 +297,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x245FA8F0), Color(0x12FF4058), Color.Transparent),
+                    colors = listOf(Color(0x245FA8F0), Color(0x184B8FE8), Color.Transparent),
                     center = Offset(cx - radius * 0.18f, cy - radius * 0.22f),
                     radius = radius * 0.62f
                 ),
