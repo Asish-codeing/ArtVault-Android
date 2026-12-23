@@ -70,6 +70,10 @@ data class AdminUser(
     val createdAt: String? = null
 )
 data class MessageResponse(val message: String? = null)
+data class ChallengeProgress(val completedTaskKeys: List<String> = emptyList(), val totalXp: Int = 0)
+data class ChallengeCompleteRequest(val taskKey: String)
+data class ChallengeCompleteResponse(val taskKey: String? = null, val xpAwarded: Int = 0, val totalXp: Int = 0)
+data class LeaderboardEntry(val userId: Long, val username: String, val totalXp: Int, val completedChallenges: Int)
 
 interface ArtVaultApi {
     @POST("api/auth/login")
@@ -86,6 +90,15 @@ interface ArtVaultApi {
 
     @GET("api/drawings")
     suspend fun drawings(): List<Drawing>
+
+    @GET("api/challenges/me")
+    suspend fun myChallengeProgress(): ChallengeProgress
+
+    @POST("api/challenges/complete")
+    suspend fun completeChallenge(@Body request: ChallengeCompleteRequest): ChallengeCompleteResponse
+
+    @GET("api/challenges/leaderboard")
+    suspend fun challengeLeaderboard(): List<LeaderboardEntry>
 
     @Multipart
     @POST("api/drawings/upload")
