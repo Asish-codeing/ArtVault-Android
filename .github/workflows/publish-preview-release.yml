@@ -3,8 +3,6 @@ name: Publish ArtVault Android preview release
 on:
   push:
     branches: [main]
-    paths:
-      - ".github/workflows/publish-preview-release.yml"
   workflow_dispatch:
 
 permissions:
