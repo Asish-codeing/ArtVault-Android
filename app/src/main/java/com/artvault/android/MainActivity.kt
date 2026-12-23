@@ -538,9 +538,10 @@ private fun TaskBoard(username: String) {
         Triple("explore-community", "Explore the community", "Open Explore Art and discover 3 artists."),
         Triple("create-manga", "Create something new", "Draw a manga page in Manga Studio and save it."),
         Triple("publish-artwork", "Share your creativity", "Publish an original artwork in My Gallery."),
-        Triple("comment-artwork", "Support another artist", "Post a thoughtful comment on an artwork.")
+        Triple("comment-artwork", "Support another artist", "Post a thoughtful comment on an artwork."),
+        Triple("view-artwork", "Discover an artwork", "Open an artwork using the VIEW ART option.")
     )
-    val xpRewards = mapOf("explore-community" to 25, "create-manga" to 50, "publish-artwork" to 50, "comment-artwork" to 25)
+    val xpRewards = mapOf("explore-community" to 25, "create-manga" to 50, "publish-artwork" to 50, "comment-artwork" to 25, "view-artwork" to 10)
     val scope = rememberCoroutineScope()
     var completed by remember(username) { mutableStateOf<Set<String>>(emptySet()) }
     var xp by remember(username) { mutableStateOf(0) }
@@ -896,7 +897,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        TextButton(onClick = { viewingDrawing = drawing }) {
+                                        TextButton(onClick = { viewingDrawing = drawing; awardChallenge("view-artwork") }) {
                                             Text("VIEW ART")
                                         }
                                         TextButton(onClick = {
