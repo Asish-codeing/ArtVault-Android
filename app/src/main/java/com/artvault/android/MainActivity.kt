@@ -58,6 +58,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -502,6 +503,74 @@ private fun MangaStudio() {
     }
 }
 @Composable
+private fun TaskBoard(username: String) {
+    val context = LocalContext.current
+    val preferences = remember(username) {
+        context.getSharedPreferences("artvault_tasks_$username", android.content.Context.MODE_PRIVATE)
+    }
+    val tasks = listOf(
+        Triple("Explore the community", "Open Explore Art and discover 3 artists.", 25),
+        Triple("Create something new", "Draw a manga page in Manga Studio and save it.", 50),
+        Triple("Share your creativity", "Publish an original artwork in My Gallery.", 50)
+    )
+    var completed by remember(username) {
+        mutableStateOf(preferences.getStringSet("completed", emptySet())?.toSet() ?: emptySet())
+    }
+    val xp = tasks.filter { it.first in completed }.sumOf { it.third }
+    Column {
+        Spacer(Modifier.height(18.dp))
+        Text("TASKS & XP", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Spacer(Modifier.height(8.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth().border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
+            colors = CardDefaults.cardColors(containerColor = Panel),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text("YOUR CREATOR XP", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("$xp XP", color = Gold, fontSize = 32.sp, fontWeight = FontWeight.Black)
+                Text("${completed.size} of ${tasks.size} challenges completed", color = Muted, fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("COMMUNITY CHALLENGES", color = Gold, fontWeight = FontWeight.Bold)
+        Text("Complete these starter goals to build your creator streak.", color = Muted, fontSize = 12.sp)
+        tasks.forEach { task ->
+            val isDone = task.first in completed
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).border(
+                    1.dp, if (isDone) Gold.copy(alpha = 0.55f) else Violet.copy(alpha = 0.18f),
+                    RoundedCornerShape(14.dp)
+                ),
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = isDone,
+                        onCheckedChange = { checked ->
+                            val updated = if (checked) completed + task.first else completed - task.first
+                            completed = updated
+                            preferences.edit().putStringSet("completed", updated).apply()
+                        }
+                    )
+                    Column(Modifier.weight(1f).padding(start = 6.dp)) {
+                        Text(task.first, fontWeight = FontWeight.SemiBold)
+                        Text(task.second, color = Muted, fontSize = 12.sp)
+                    }
+                    Text("+${task.third} XP", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Progress is saved on this device for this account. Shared leaderboards and server-synced XP are not connected yet.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
 private fun MainDashboard(username: String, role: String, status: String, onLogout: () -> Unit) {
     val dashboardMotion = rememberInfiniteTransition(label = "dashboard-depth")
     val heroTilt by dashboardMotion.animateFloat(
@@ -720,10 +789,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     }
                 }
                 "Tasks" -> {
-                    Spacer(Modifier.height(18.dp))
-                    Text("TASKS & XP", color = Gold, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Community challenges and XP rankings are planned for the next development stage.", color = Muted)
+                    TaskBoard(username = username)
                 }
                 "Studio" -> {
                     MangaStudio()
