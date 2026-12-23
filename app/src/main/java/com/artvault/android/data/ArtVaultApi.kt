@@ -24,11 +24,10 @@ import org.json.JSONObject
 private const val BASE_URL = "https://artvault-backend-w0nl.onrender.com/"
 
 data class LoginRequest(val identity: String, val password: String)
-data class PaymentRegistrationRequest(
+data class RegisterRequest(
     val username: String,
     val email: String,
-    val password: String,
-    val upiTransactionId: String
+    val password: String
 )
 data class AuthResponse(
     val message: String? = null,
@@ -89,8 +88,8 @@ interface ArtVaultApi {
     @GET("api/auth/me")
     suspend fun currentUser(): AuthResponse
 
-    @POST("api/payments/request")
-    suspend fun requestMembershipRegistration(@Body request: PaymentRegistrationRequest): PaymentRegistrationResponse
+    @POST("api/auth/register")
+    suspend fun register(@Body request: RegisterRequest): AuthResponse
 
     @GET("api/drawings")
     suspend fun drawings(): List<Drawing>
