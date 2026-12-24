@@ -36,39 +36,47 @@ private data class ArtVaultUpdate(
 )
 
 private fun readLatestArtVaultUpdate(): ArtVaultUpdate? {
-    val connection = URL("https://api.github.com/repos/Asish-codeing/ArtVault-Android/releases/latest")
+    // Do not rely on GitHub's /releases/latest alias: concurrent CI runs can
+    // publish releases out of order. Select the highest stable v1.0.N tag.
+    val connection = URL("https://api.github.com/repos/Asish-codeing/ArtVault-Android/releases?per_page=30")
         .openConnection() as HttpURLConnection
     connection.connectTimeout = 15000
-    connection.readTimeout = 15000
+    connection.readTimeout = 20000
     connection.setRequestProperty("Accept", "application/vnd.github+json")
     connection.setRequestProperty("User-Agent", "ArtVault-Android-Updater")
     try {
         if (connection.responseCode != HttpURLConnection.HTTP_OK) {
             error("Update server returned HTTP ${connection.responseCode}.")
         }
-        val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-        val tag = release.optString("tag_name")
-        val match = Regex("^v1\\.0\\.(\\d+)$").matchEntire(tag) ?: return null
-        val releaseNumber = match.groupValues[1].toLongOrNull() ?: return null
-        val assets = release.optJSONArray("assets") ?: return null
-        var apkUrl = ""
-        var digest = ""
-        for (index in 0 until assets.length()) {
-            val asset = assets.optJSONObject(index) ?: continue
-            if (asset.optString("name") == "app-release.apk") {
-                apkUrl = asset.optString("browser_download_url")
-                digest = asset.optString("digest").removePrefix("sha256:")
-                break
+        val releases = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        var best: ArtVaultUpdate? = null
+        for (index in 0 until releases.length()) {
+            val release = releases.optJSONObject(index) ?: continue
+            if (release.optBoolean("draft", false) || release.optBoolean("prerelease", false)) continue
+            val tag = release.optString("tag_name")
+            val match = Regex("^v1\\.0\\.(\\d+)$").matchEntire(tag) ?: continue
+            val releaseNumber = match.groupValues[1].toLongOrNull() ?: continue
+            if (best != null && releaseNumber <= (best.versionCode - 10000L)) continue
+            val assets = release.optJSONArray("assets") ?: continue
+            var apkUrl = ""
+            var digest = ""
+            for (assetIndex in 0 until assets.length()) {
+                val asset = assets.optJSONObject(assetIndex) ?: continue
+                if (asset.optString("name") == "app-release.apk") {
+                    apkUrl = asset.optString("browser_download_url")
+                    digest = asset.optString("digest").removePrefix("sha256:")
+                    break
+                }
             }
+            if (!apkUrl.startsWith("https://github.com/Asish-codeing/ArtVault-Android/releases/download/")) continue
+            if (!digest.matches(Regex("^[a-fA-F0-9]{64}$"))) continue
+            best = ArtVaultUpdate(10000L + releaseNumber, tag.removePrefix("v"), apkUrl, digest.lowercase())
         }
-        if (!apkUrl.startsWith("https://github.com/Asish-codeing/ArtVault-Android/releases/download/")) return null
-        if (!digest.matches(Regex("^[a-fA-F0-9]{64}$"))) return null
-        return ArtVaultUpdate(10000L + releaseNumber, tag.removePrefix("v"), apkUrl, digest.lowercase())
+        return best
     } finally {
         connection.disconnect()
     }
 }
-
 private fun downloadAndVerifyArtVaultApk(update: ArtVaultUpdate, destination: File): File {
     val connection = URL(update.apkUrl).openConnection() as HttpURLConnection
     connection.instanceFollowRedirects = true
