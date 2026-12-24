@@ -1053,8 +1053,49 @@ private fun FreeFireTournamentScreen(isAdmin: Boolean) {
                         Text("₹${team.amount ?: 120.0} · UPI: ${team.upiTransactionId}", color = Gold, fontSize = 12.sp)
                         Text("Status: ${team.status}", color = Muted)
                         if (team.status == "PENDING") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { scope.launch { try { ApiClient.api.approveFreeFireTeam(team.id); message = "Approved. Confirmation email sent to team leader."; refresh() } catch (_: Exception) { message = "Approval/email failed. Check SMTP configuration and server response." } } }, colors = ButtonDefaults.buttonColors(containerColor = fire)) { Text("APPROVE + EMAIL") }
+                            Button(onClick = { scope.launch { try { ApiClient.api.approveFreeFireTeam(team.id); message = "Approved. Confirmation email sent to team leader."; refresh() } catch (_: Exception) { message = "Approval was saved or attempted, but email delivery failed. Use RESEND EMAIL after checking the mail service."; refresh() } } }, colors = ButtonDefaults.buttonColors(containerColor = fire)) { Text("APPROVE + EMAIL") }
                             OutlinedButton(onClick = { scope.launch { try { ApiClient.api.rejectFreeFireTeam(team.id); message = "Team rejected."; refresh() } catch (_: Exception) { message = "Could not reject team." } } }) { Text("REJECT") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (team.status == "APPROVED") {
+                                OutlinedButton(onClick = {
+                                    scope.launch {
+                                        try {
+                                            ApiClient.api.resendFreeFireConfirmation(team.id)
+                                            message = "Confirmation email request accepted for ${team.leaderEmail}. Check the recipient inbox and Render logs."
+                                            refresh()
+                                        } catch (error: Exception) {
+                                            message = "Email resend failed. Check the mail service and try again."
+                                        }
+                                    }
+                                }) { Text("RESEND EMAIL") }
+                            }
+                            var confirmDelete by remember(team.id) { mutableStateOf(false) }
+                            OutlinedButton(onClick = { confirmDelete = true }) { Text("DELETE REGISTRATION") }
+                            if (confirmDelete) {
+                                AlertDialog(
+                                    onDismissRequest = { confirmDelete = false },
+                                    title = { Text("Delete tournament registration?") },
+                                    text = { Text("Permanently delete registration #${team.id} for ${team.leaderGameName}? This cannot be undone. It will not delete the ArtVault member account or payment record.") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            confirmDelete = false
+                                            scope.launch {
+                                                try {
+                                                    ApiClient.api.deleteFreeFireRegistration(team.id)
+                                                    message = "Free Fire registration #${team.id} deleted."
+                                                    refresh()
+                                                } catch (error: Exception) {
+                                                    message = "Could not delete this tournament registration. Check admin access and try again."
+                                                }
+                                            }
+                                        }) { Text("DELETE") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { confirmDelete = false }) { Text("CANCEL") }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
