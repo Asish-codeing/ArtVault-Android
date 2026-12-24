@@ -116,6 +116,7 @@ import com.artvault.android.data.CommentRequest
 import com.artvault.android.data.PaymentRequestItem
 import com.artvault.android.data.AdminUser
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MultipartBody
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -205,12 +206,15 @@ private fun ArtVaultApp() {
 
     LaunchedEffect(Unit) {
         try {
-            val session = ApiClient.api.currentUser()
-            if (!session.username.isNullOrBlank()) {
-                username = session.username
+            // Never let a sleeping backend block the app's startup indefinitely.
+            val session = withTimeoutOrNull(15_000L) { ApiClient.api.currentUser() }
+            if (!session?.username.isNullOrBlank()) {
+                username = session!!.username!!
                 accountRole = session.role ?: "USER"
                 status = "Welcome back, $username!"
                 screen = "home"
+            } else if (session == null) {
+                status = "Session restore timed out. Please sign in again."
             }
         } catch (_: Exception) {
             // No valid saved session: show the welcome screen.
@@ -229,6 +233,8 @@ private fun ArtVaultApp() {
                 Spacer(Modifier.height(12.dp))
                 Text("RESTORING YOUR ARTVAULT SESSION…", color = Muted, fontSize = 12.sp)
             }
+            // Check for app updates independently while session restoration is running.
+            ArtVaultUpdateChecker()
         }
     } else Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
         Box(Modifier.fillMaxSize()) {
