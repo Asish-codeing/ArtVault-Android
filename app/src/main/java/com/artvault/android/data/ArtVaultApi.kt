@@ -129,6 +129,12 @@ interface ArtVaultApi {
     @POST("api/tournaments/freefire/admin/{id}/reject")
     suspend fun rejectFreeFireTeam(@retrofit2.http.Path("id") id: Long): FreeFireRegistration
 
+    @POST("api/tournaments/freefire/admin/{id}/resend-confirmation")
+    suspend fun resendFreeFireConfirmation(@Path("id") id: Long): FreeFireRegistration
+
+    @DELETE("api/tournaments/freefire/admin/{id}")
+    suspend fun deleteFreeFireRegistration(@Path("id") id: Long): MessageResponse
+
     @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): AuthResponse
 
