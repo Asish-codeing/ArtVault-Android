@@ -587,6 +587,9 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     var pencilPreset by remember { mutableStateOf("HB") }
     var stabilizerStrength by remember { mutableStateOf(0.35f) }
     var symmetryEnabled by remember { mutableStateOf(false) }
+    var canvasZoom by remember { mutableStateOf(1f) }
+    var canvasPanX by remember { mutableStateOf(0f) }
+    var canvasPanY by remember { mutableStateOf(0f) }
     var pageLayout by remember { mutableStateOf(1) }
     var expandedSheet by remember { mutableStateOf(false) }
     var showGrid by remember { mutableStateOf(false) }
@@ -812,6 +815,23 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                 }
             }
         }
+        Text("CANVAS ZOOM & NAVIGATION", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { canvasZoom = (canvasZoom - 0.2f).coerceAtLeast(1f); if (canvasZoom == 1f) { canvasPanX = 0f; canvasPanY = 0f } }, modifier = Modifier.weight(1f), enabled = canvasZoom > 1f) { Text("− ZOOM OUT") }
+            Text("${(canvasZoom * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = { canvasZoom = (canvasZoom + 0.2f).coerceAtMost(3f) }, modifier = Modifier.weight(1f), enabled = canvasZoom < 3f) { Text("+ ZOOM IN") }
+            TextButton(onClick = { canvasZoom = 1f; canvasPanX = 0f; canvasPanY = 0f }) { Text("FIT") }
+        }
+        Slider(value = canvasZoom, onValueChange = { canvasZoom = it }, valueRange = 1f..3f)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("PAN", color = Muted, fontSize = 11.sp)
+            Spacer(Modifier.weight(1f))
+            OutlinedButton(onClick = { canvasPanY += 48f }, enabled = canvasZoom > 1f) { Text("↑") }
+            OutlinedButton(onClick = { canvasPanX += 48f }, enabled = canvasZoom > 1f) { Text("←") }
+            OutlinedButton(onClick = { canvasPanX -= 48f }, enabled = canvasZoom > 1f) { Text("→") }
+            OutlinedButton(onClick = { canvasPanY -= 48f }, enabled = canvasZoom > 1f) { Text("↓") }
+        }
+        Text("Zoom up to 300% for detail work. Use the arrows to move around the enlarged page; FIT resets the view.", color = Muted, fontSize = 11.sp)
         Text("SHEET WORKSPACE", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = { expandedSheet = !expandedSheet }, modifier = Modifier.weight(1f)) { Text(if (expandedSheet) "COMPACT SHEET" else "ENLARGE SHEET") }
@@ -819,10 +839,19 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
         }
         Text(if (expandedSheet) "Large drawing sheet · more room for detailed linework" else "Standard sheet · enlarge it whenever you need more room", color = Muted, fontSize = 11.sp)
         Card(modifier = Modifier.fillMaxWidth().border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(12.dp)), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Canvas(modifier = Modifier.fillMaxWidth().height(if (expandedSheet) 680.dp else 440.dp).background(Color.White).onSizeChanged { canvasSize = it }.pointerInput(tool, brushColor, brushSize) {
+            Canvas(modifier = Modifier.fillMaxWidth().height(if (expandedSheet) 680.dp else 440.dp).background(Color.White).graphicsLayer { scaleX = canvasZoom; scaleY = canvasZoom; translationX = canvasPanX; translationY = canvasPanY }.onSizeChanged { canvasSize = it }.pointerInput(tool, brushColor, brushSize, canvasZoom, canvasPanX, canvasPanY) {
                 detectDragGestures(
-                    onDragStart = { activePoints = listOf(it) },
-                    onDrag = { change, _ -> change.consume(); activePoints = activePoints + change.position },
+                    onDragStart = {
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val local = Offset((it.x - center.x - canvasPanX) / canvasZoom + center.x, (it.y - center.y - canvasPanY) / canvasZoom + center.y)
+                        activePoints = listOf(local)
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val local = Offset((change.position.x - center.x - canvasPanX) / canvasZoom + center.x, (change.position.y - center.y - canvasPanY) / canvasZoom + center.y)
+                        activePoints = activePoints + local
+                    },
                     onDragEnd = {
                         if (activePoints.isNotEmpty()) {
                             val finishedPoints = stabilizeMangaPoints(activePoints, stabilizerStrength)
