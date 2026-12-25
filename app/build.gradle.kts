@@ -13,7 +13,10 @@ android {
         minSdk = 26
         targetSdk = 36
         val releaseNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
-        versionCode = 10000 + releaseNumber
+        val isReleaseBuild = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+        // Keep preview-release versionCodes above CI debug APKs so the official
+        // signed APK can replace an older CI-installed build in place.
+        versionCode = if (isReleaseBuild) 20000 + releaseNumber else 10000 + releaseNumber
         versionName = if (releaseNumber > 0) "1.0.$releaseNumber" else "1.0.0-dev"
     }
 
