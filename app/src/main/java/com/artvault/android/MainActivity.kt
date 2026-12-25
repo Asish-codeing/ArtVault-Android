@@ -115,6 +115,7 @@ import com.artvault.android.data.CommentItem
 import com.artvault.android.data.CommentRequest
 import com.artvault.android.data.PaymentRequestItem
 import com.artvault.android.data.AdminUser
+import com.artvault.android.data.LikeStatus
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MultipartBody
@@ -1272,6 +1273,8 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     var workspaceExpanded by remember { mutableStateOf(false) }
     val workspaceShift by animateDpAsState(targetValue = if (workspaceExpanded) 30.dp else 0.dp, animationSpec = tween(520), label = "workspace-scroll-shift")
     var drawings by remember { mutableStateOf<List<Drawing>>(emptyList()) }
+    var likeStates by remember { mutableStateOf<Map<Long, LikeStatus>>(emptyMap()) }
+    var likingDrawings by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var loading by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var awardingTasks by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -1297,12 +1300,32 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             loading = true
             try {
                 drawings = ApiClient.api.drawings()
+                val refreshedLikes = mutableMapOf<Long, LikeStatus>()
+                drawings.forEach { artwork ->
+                    try { refreshedLikes[artwork.id] = ApiClient.api.likeStatus(artwork.id) }
+                    catch (_: Exception) { refreshedLikes[artwork.id] = likeStates[artwork.id] ?: LikeStatus() }
+                }
+                likeStates = refreshedLikes
                 notice = ""
             } catch (e: Exception) {
                 notice = "Artwork could not be loaded. Please check your connection and sign-in session."
             } finally { loading = false }
         }
     }
+    fun toggleArtworkLike(drawingId: Long) {
+        if (drawingId in likingDrawings) return
+        likingDrawings = likingDrawings + drawingId
+        scope.launch {
+            try {
+                likeStates = likeStates + (drawingId to ApiClient.api.toggleLike(drawingId))
+            } catch (_: Exception) {
+                notice = "Like could not be updated. Check your connection and sign-in session."
+            } finally {
+                likingDrawings = likingDrawings - drawingId
+            }
+        }
+    }
+
     fun awardChallenge(taskKey: String) {
         if (taskKey in awardingTasks) return
         awardingTasks = awardingTasks + taskKey
@@ -1514,6 +1537,11 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        val likeStatus = likeStates[drawing.id] ?: LikeStatus()
+                                        TextButton(
+                                            enabled = drawing.id !in likingDrawings,
+                                            onClick = { toggleArtworkLike(drawing.id) }
+                                        ) { Text((if (likeStatus.liked) "♥ LIKED" else "♡ LIKE") + " · ${likeStatus.count}") }
                                         TextButton(onClick = { viewingDrawing = drawing; awardChallenge("view-artwork") }) {
                                             Text("VIEW ART")
                                         }
