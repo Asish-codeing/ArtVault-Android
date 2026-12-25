@@ -116,6 +116,7 @@ import com.artvault.android.data.CommentRequest
 import com.artvault.android.data.PaymentRequestItem
 import com.artvault.android.data.AdminUser
 import com.artvault.android.data.UserRoleUpdateRequest
+import com.artvault.android.data.LikeStatus
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MultipartBody
@@ -147,6 +148,25 @@ private data class MangaBubble(
     val centerY: Float,
     val text: String
 )
+
+// Chaikin corner-cutting smooths hand-drawn paths while preserving their endpoints.
+private fun stabilizeMangaPoints(points: List<Offset>, strength: Float): List<Offset> {
+    if (points.size < 3 || strength <= 0.02f) return points
+    val passes = (strength * 3f).toInt().coerceIn(1, 3)
+    var result = points
+    repeat(passes) {
+        if (result.size < 3) return@repeat
+        val smoothed = ArrayList<Offset>(result.size * 2)
+        smoothed.add(result.first())
+        result.zipWithNext().forEach { (a, b) ->
+            smoothed.add(Offset(a.x * 0.75f + b.x * 0.25f, a.y * 0.75f + b.y * 0.25f))
+            smoothed.add(Offset(a.x * 0.25f + b.x * 0.75f, a.y * 0.25f + b.y * 0.75f))
+        }
+        smoothed.add(result.last())
+        result = smoothed
+    }
+    return result
+}
 
 private fun mangaPanelRects(width: Float, height: Float, layout: Int): List<Rect> {
     val margin = 18f
@@ -567,6 +587,11 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     var brushColor by remember { mutableStateOf(Color(0xFF17131F)) }
     var brushSize by remember { mutableStateOf(2.8f) }
     var pencilPreset by remember { mutableStateOf("HB") }
+    var stabilizerStrength by remember { mutableStateOf(0.35f) }
+    var symmetryEnabled by remember { mutableStateOf(false) }
+    var canvasZoom by remember { mutableStateOf(1f) }
+    var canvasPanX by remember { mutableStateOf(0f) }
+    var canvasPanY by remember { mutableStateOf(0f) }
     var pageLayout by remember { mutableStateOf(1) }
     var expandedSheet by remember { mutableStateOf(false) }
     var showGrid by remember { mutableStateOf(false) }
@@ -792,6 +817,23 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                 }
             }
         }
+        Text("CANVAS ZOOM & NAVIGATION", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { canvasZoom = (canvasZoom - 0.2f).coerceAtLeast(1f); if (canvasZoom == 1f) { canvasPanX = 0f; canvasPanY = 0f } }, modifier = Modifier.weight(1f), enabled = canvasZoom > 1f) { Text("− ZOOM OUT") }
+            Text("${(canvasZoom * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = { canvasZoom = (canvasZoom + 0.2f).coerceAtMost(3f) }, modifier = Modifier.weight(1f), enabled = canvasZoom < 3f) { Text("+ ZOOM IN") }
+            TextButton(onClick = { canvasZoom = 1f; canvasPanX = 0f; canvasPanY = 0f }) { Text("FIT") }
+        }
+        Slider(value = canvasZoom, onValueChange = { canvasZoom = it }, valueRange = 1f..3f)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("PAN", color = Muted, fontSize = 11.sp)
+            Spacer(Modifier.weight(1f))
+            OutlinedButton(onClick = { canvasPanY -= 48f }, enabled = canvasZoom > 1f) { Text("↑") }
+            OutlinedButton(onClick = { canvasPanX -= 48f }, enabled = canvasZoom > 1f) { Text("←") }
+            OutlinedButton(onClick = { canvasPanX += 48f }, enabled = canvasZoom > 1f) { Text("→") }
+            OutlinedButton(onClick = { canvasPanY += 48f }, enabled = canvasZoom > 1f) { Text("↓") }
+        }
+        Text("Zoom up to 300% for detail work. Use the arrows to move around the enlarged page; FIT resets the view.", color = Muted, fontSize = 11.sp)
         Text("SHEET WORKSPACE", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = { expandedSheet = !expandedSheet }, modifier = Modifier.weight(1f)) { Text(if (expandedSheet) "COMPACT SHEET" else "ENLARGE SHEET") }
@@ -799,13 +841,27 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
         }
         Text(if (expandedSheet) "Large drawing sheet · more room for detailed linework" else "Standard sheet · enlarge it whenever you need more room", color = Muted, fontSize = 11.sp)
         Card(modifier = Modifier.fillMaxWidth().border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(12.dp)), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Canvas(modifier = Modifier.fillMaxWidth().height(if (expandedSheet) 680.dp else 440.dp).background(Color.White).onSizeChanged { canvasSize = it }.pointerInput(tool, brushColor, brushSize) {
+            Canvas(modifier = Modifier.fillMaxWidth().height(if (expandedSheet) 680.dp else 440.dp).background(Color.White).graphicsLayer { scaleX = canvasZoom; scaleY = canvasZoom; translationX = canvasPanX; translationY = canvasPanY }.onSizeChanged { canvasSize = it }.pointerInput(tool, brushColor, brushSize, canvasZoom, canvasPanX, canvasPanY) {
                 detectDragGestures(
-                    onDragStart = { activePoints = listOf(it) },
-                    onDrag = { change, _ -> change.consume(); activePoints = activePoints + change.position },
+                    onDragStart = { position ->
+                        // PointerInput coordinates are already mapped into this Canvas' local space
+                        // by Compose, including the graphicsLayer scale and translation.
+                        activePoints = listOf(position)
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        activePoints = activePoints + change.position
+                    },
                     onDragEnd = {
                         if (activePoints.isNotEmpty()) {
-                            strokes = strokes + MangaStroke(activePoints, if (tool == "ERASER") Color.White else brushColor, if (tool == "ERASER") brushSize * 3f else brushSize)
+                            val finishedPoints = stabilizeMangaPoints(activePoints, stabilizerStrength)
+                            val strokeColor = if (tool == "ERASER") Color.White else brushColor
+                            val strokeWidth = if (tool == "ERASER") brushSize * 3f else brushSize
+                            val completed = mutableListOf(MangaStroke(finishedPoints, strokeColor, strokeWidth))
+                            if (symmetryEnabled && canvasSize.width > 0) {
+                                completed.add(MangaStroke(finishedPoints.map { Offset(canvasSize.width - it.x, it.y) }, strokeColor, strokeWidth))
+                            }
+                            strokes = strokes + completed
                             redoStrokes = emptyList()
                         }
                         activePoints = emptyList()
@@ -891,7 +947,8 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
             "B" to (Color(0xFF333333) to 2.7f),
             "2B" to (Color(0xFF242424) to 3.4f),
             "4B" to (Color(0xFF171717) to 4.3f),
-            "6B" to (Color(0xFF0B0B0B) to 5.2f)
+            "6B" to (Color(0xFF0B0B0B) to 5.2f),
+            "8B" to (Color(0xFF050505) to 6.4f)
         ).chunked(3).forEach { group ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 group.forEach { (name, preset) ->
@@ -908,6 +965,11 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
         }
         Text("BRUSH SIZE · ${brushSize.toInt()}", color = Muted, fontSize = 12.sp)
         Slider(value = brushSize, onValueChange = { brushSize = it }, valueRange = 1f..16f)
+        Text("LINE STABILIZER · ${(stabilizerStrength * 100).toInt()}%", color = Muted, fontSize = 12.sp)
+        Slider(value = stabilizerStrength, onValueChange = { stabilizerStrength = it }, valueRange = 0f..1f)
+        OutlinedButton(onClick = { symmetryEnabled = !symmetryEnabled }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (symmetryEnabled) "MIRROR DRAWING · ON" else "ENABLE MIRROR DRAWING")
+        }
         Text("COLOURS", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
             palette.forEach { shade -> Box(modifier = Modifier.size(29.dp).background(shade, RoundedCornerShape(50)).border(if (brushColor == shade) 3.dp else 1.dp, if (brushColor == shade) Gold else Muted, RoundedCornerShape(50)).clickable { brushColor = shade; tool = "PEN" }) }
@@ -1210,6 +1272,8 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     var workspaceExpanded by remember { mutableStateOf(false) }
     val workspaceShift by animateDpAsState(targetValue = if (workspaceExpanded) 30.dp else 0.dp, animationSpec = tween(520), label = "workspace-scroll-shift")
     var drawings by remember { mutableStateOf<List<Drawing>>(emptyList()) }
+    var likeStates by remember { mutableStateOf<Map<Long, LikeStatus>>(emptyMap()) }
+    var likingDrawings by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var loading by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var awardingTasks by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -1237,12 +1301,32 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             loading = true
             try {
                 drawings = ApiClient.api.drawings()
+                val refreshedLikes = mutableMapOf<Long, LikeStatus>()
+                drawings.forEach { artwork ->
+                    try { refreshedLikes[artwork.id] = ApiClient.api.likeStatus(artwork.id) }
+                    catch (_: Exception) { refreshedLikes[artwork.id] = likeStates[artwork.id] ?: LikeStatus() }
+                }
+                likeStates = refreshedLikes
                 notice = ""
             } catch (e: Exception) {
                 notice = "Artwork could not be loaded. Please check your connection and sign-in session."
             } finally { loading = false }
         }
     }
+    fun toggleArtworkLike(drawingId: Long) {
+        if (drawingId in likingDrawings) return
+        likingDrawings = likingDrawings + drawingId
+        scope.launch {
+            try {
+                likeStates = likeStates + (drawingId to ApiClient.api.toggleLike(drawingId))
+            } catch (_: Exception) {
+                notice = "Like could not be updated. Check your connection and sign-in session."
+            } finally {
+                likingDrawings = likingDrawings - drawingId
+            }
+        }
+    }
+
     fun awardChallenge(taskKey: String) {
         if (taskKey in awardingTasks) return
         awardingTasks = awardingTasks + taskKey
@@ -1481,6 +1565,11 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        val likeStatus = likeStates[drawing.id] ?: LikeStatus()
+                                        TextButton(
+                                            enabled = drawing.id !in likingDrawings,
+                                            onClick = { toggleArtworkLike(drawing.id) }
+                                        ) { Text((if (likeStatus.liked) "♥ LIKED" else "♡ LIKE") + " · ${likeStatus.count}") }
                                         TextButton(onClick = { viewingDrawing = drawing; awardChallenge("view-artwork") }) {
                                             Text("VIEW ART")
                                         }

@@ -75,6 +75,8 @@ data class AiResponse(
     val imageBase64: String? = null,
     val mimeType: String? = null
 )
+data class LikeStatus(val count: Int = 0, val liked: Boolean = false)
+
 data class Drawing(
     val id: Long,
     val title: String,
@@ -156,6 +158,12 @@ interface ArtVaultApi {
 
     @GET("api/drawings")
     suspend fun drawings(): List<Drawing>
+
+    @GET("api/likes/{drawingId}")
+    suspend fun likeStatus(@Path("drawingId") drawingId: Long): LikeStatus
+
+    @POST("api/likes/{drawingId}")
+    suspend fun toggleLike(@Path("drawingId") drawingId: Long): LikeStatus
 
     @GET("api/challenges/me")
     suspend fun myChallengeProgress(): ChallengeProgress
