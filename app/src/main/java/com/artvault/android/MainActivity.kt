@@ -564,7 +564,8 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var tool by remember { mutableStateOf("PEN") }
     var brushColor by remember { mutableStateOf(Color(0xFF17131F)) }
-    var brushSize by remember { mutableStateOf(5f) }
+    var brushSize by remember { mutableStateOf(2.8f) }
+    var pencilPreset by remember { mutableStateOf("HB") }
     var pageLayout by remember { mutableStateOf(1) }
     var dialogue by remember { mutableStateOf("Write dialogue here") }
     var message by remember { mutableStateOf("Choose a layout, add dialogue and start drawing.") }
@@ -855,12 +856,39 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                 TextButton(onClick = { bubbles = bubbles.dropLast(1); message = "Last dialogue bubble removed." }) { Text("REMOVE LAST") }
             }
         }
-        Text("TOOLS", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            listOf("PEN", "BRUSH", "ERASER").forEach { name ->
-                if (tool == name) Button(onClick = { tool = name }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(name, fontSize = 11.sp) }
-                else OutlinedButton(onClick = { tool = name }, modifier = Modifier.weight(1f)) { Text(name, fontSize = 11.sp) }
+        Text("PRO TOOLKIT", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf("PENCIL", "G-PEN", "BRUSH", "ERASER").forEach { name ->
+                if (tool == name) Button(onClick = { tool = name }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(name, fontSize = 9.sp) }
+                else OutlinedButton(onClick = {
+                    tool = name
+                    if (name == "G-PEN") brushSize = 2.2f
+                    if (name == "BRUSH") brushSize = 8f
+                    if (name == "PENCIL") { pencilPreset = "HB"; brushColor = Color(0xFF444444); brushSize = 2.8f }
+                }, modifier = Modifier.weight(1f)) { Text(name, fontSize = 9.sp) }
             }
+        }
+        Text("GRAPHITE PENCILS · H / HB / B / 2B / 4B / 6B", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        listOf(
+            "H" to (Color(0xFF777777) to 1.3f),
+            "HB" to (Color(0xFF444444) to 2.0f),
+            "B" to (Color(0xFF333333) to 2.7f),
+            "2B" to (Color(0xFF242424) to 3.4f),
+            "4B" to (Color(0xFF171717) to 4.3f),
+            "6B" to (Color(0xFF0B0B0B) to 5.2f)
+        ).chunked(3).forEach { group ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                group.forEach { (name, preset) ->
+                    val selected = pencilPreset == name && tool == "PENCIL"
+                    if (selected) Button(onClick = { pencilPreset = name; brushColor = preset.first; brushSize = preset.second; tool = "PENCIL" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(name, fontSize = 11.sp) }
+                    else OutlinedButton(onClick = { pencilPreset = name; brushColor = preset.first; brushSize = preset.second; tool = "PENCIL" }, modifier = Modifier.weight(1f)) { Text(name, fontSize = 11.sp) }
+                }
+            }
+        }
+        Text("GRAPHITE SHADING", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { pencilPreset = "SOFT SHADE"; brushColor = Color(0x44333333); brushSize = 18f; tool = "BRUSH" }, modifier = Modifier.weight(1f)) { Text("SOFT SHADE", fontSize = 9.sp) }
+            OutlinedButton(onClick = { pencilPreset = "DENSE SHADE"; brushColor = Color(0x88303030); brushSize = 10f; tool = "BRUSH" }, modifier = Modifier.weight(1f)) { Text("DENSE SHADE", fontSize = 9.sp) }
         }
         Text("BRUSH SIZE · ${brushSize.toInt()}", color = Muted, fontSize = 12.sp)
         Slider(value = brushSize, onValueChange = { brushSize = it }, valueRange = 1f..16f)
