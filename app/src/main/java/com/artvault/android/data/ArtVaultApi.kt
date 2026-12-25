@@ -14,6 +14,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import android.content.Context
@@ -92,7 +93,7 @@ data class CommentItem(
     val createdAt: String? = null
 )
 data class CommentResponse(val message: String? = null, val id: Long? = null, val commentText: String? = null)
-data class AdminStatus(val isAdmin: Boolean = false)
+data class AdminStatus(val isAdmin: Boolean = false, val isOwner: Boolean = false)
 data class PaymentRequestItem(
     val id: Long,
     val username: String,
@@ -108,8 +109,10 @@ data class AdminUser(
     val username: String,
     val email: String,
     val role: String,
+    val isOwner: Boolean = false,
     val createdAt: String? = null
 )
+data class UserRoleUpdateRequest(val role: String)
 data class MessageResponse(val message: String? = null)
 data class ChallengeProgress(val completedTaskKeys: List<String> = emptyList(), val totalXp: Int = 0, val weeklyXp: Int = 0, val lifetimeXp: Int = 0, val weekStart: String? = null)
 data class ChallengeCompleteRequest(val taskKey: String)
@@ -191,6 +194,12 @@ interface ArtVaultApi {
 
     @GET("api/admin/users")
     suspend fun adminUsers(): List<AdminUser>
+
+    @PUT("api/admin/users/{id}/role")
+    suspend fun updateUserRole(@Path("id") id: Long, @Body request: UserRoleUpdateRequest): MessageResponse
+
+    @DELETE("api/admin/users/{id}")
+    suspend fun deleteUserAccount(@Path("id") id: Long): MessageResponse
 
     @DELETE("api/drawings/{id}")
     suspend fun deleteDrawing(@Path("id") id: Long): MessageResponse

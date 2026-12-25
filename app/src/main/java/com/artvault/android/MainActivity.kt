@@ -115,6 +115,7 @@ import com.artvault.android.data.CommentItem
 import com.artvault.android.data.CommentRequest
 import com.artvault.android.data.PaymentRequestItem
 import com.artvault.android.data.AdminUser
+import com.artvault.android.data.UserRoleUpdateRequest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MultipartBody
@@ -1225,6 +1226,8 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     var commentBusy by remember { mutableStateOf(false) }
     var paymentRequests by remember { mutableStateOf<List<PaymentRequestItem>>(emptyList()) }
     var adminUsers by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
+    var isSuperAdmin by remember { mutableStateOf(false) }
+    var pendingDeleteMember by remember { mutableStateOf<AdminUser?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> selectedImage = uri }
@@ -1269,8 +1272,11 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     fun refreshAdminUsers() {
         if (!role.equals("ADMIN", ignoreCase = true)) return
         scope.launch {
-            try { adminUsers = ApiClient.api.adminUsers() }
-            catch (e: Exception) { notice = "Admin user list could not be loaded. Please check the admin session." }
+            try {
+                val status = ApiClient.api.adminStatus()
+                isSuperAdmin = status.isOwner
+                adminUsers = ApiClient.api.adminUsers()
+            } catch (e: Exception) { notice = "Admin user list could not be loaded. Please check the admin session." }
         }
     }
     LaunchedEffect(Unit) { refreshArtwork() }
@@ -1282,6 +1288,30 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
         }
     }
     LaunchedEffect(role) { refreshPaymentRequests(); refreshAdminUsers() }
+
+    if (pendingDeleteMember != null) {
+        val member = pendingDeleteMember!!
+        AlertDialog(
+            onDismissRequest = { pendingDeleteMember = null },
+            title = { Text("Delete ${member.username}?") },
+            text = { Text("This permanently deletes this account and its associated drawings and activity. This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeleteMember = null
+                    scope.launch {
+                        try {
+                            ApiClient.api.deleteUserAccount(member.id)
+                            notice = "Account deleted."
+                            refreshAdminUsers()
+                        } catch (e: Exception) {
+                            notice = "Account deletion failed. Check owner access and connection."
+                        }
+                    }
+                }) { Text("DELETE") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteMember = null }) { Text("CANCEL") } }
+        )
+    }
 
     Column(Modifier.fillMaxSize().background(Color.Transparent)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
@@ -1564,6 +1594,31 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                     Text(user.username, fontWeight = FontWeight.SemiBold)
                                     Text(user.email, color = Muted, fontSize = 12.sp)
                                     Text("Role: ${user.role}", color = Gold, fontSize = 12.sp)
+                                    if (isSuperAdmin && !user.isOwner) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val nextRole = if (user.role.equals("ADMIN", true)) "USER" else "ADMIN"
+                                                    scope.launch {
+                                                        try {
+                                                            ApiClient.api.updateUserRole(user.id, UserRoleUpdateRequest(nextRole))
+                                                            notice = "${user.username} is now $nextRole."
+                                                            refreshAdminUsers()
+                                                        } catch (e: Exception) {
+                                                            notice = "Role update failed. Check owner access and connection."
+                                                        }
+                                                    }
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text(if (user.role.equals("ADMIN", true)) "MAKE USER" else "MAKE ADMIN", fontSize = 10.sp) }
+                                            OutlinedButton(
+                                                onClick = { pendingDeleteMember = user },
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("DELETE ACCOUNT", fontSize = 10.sp) }
+                                        }
+                                    } else if (user.isOwner) {
+                                        Text("PROTECTED SUPER ADMIN OWNER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
