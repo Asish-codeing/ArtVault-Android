@@ -567,6 +567,8 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     var brushSize by remember { mutableStateOf(2.8f) }
     var pencilPreset by remember { mutableStateOf("HB") }
     var pageLayout by remember { mutableStateOf(1) }
+    var expandedSheet by remember { mutableStateOf(false) }
+    var showGrid by remember { mutableStateOf(false) }
     var dialogue by remember { mutableStateOf("Write dialogue here") }
     var message by remember { mutableStateOf("Choose a layout, add dialogue and start drawing.") }
     var saving by remember { mutableStateOf(false) }
@@ -789,8 +791,14 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                 }
             }
         }
+        Text("SHEET WORKSPACE", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { expandedSheet = !expandedSheet }, modifier = Modifier.weight(1f)) { Text(if (expandedSheet) "COMPACT SHEET" else "ENLARGE SHEET") }
+            OutlinedButton(onClick = { showGrid = !showGrid }, modifier = Modifier.weight(1f)) { Text(if (showGrid) "HIDE GRID" else "SHOW GRID") }
+        }
+        Text(if (expandedSheet) "Large drawing sheet · more room for detailed linework" else "Standard sheet · enlarge it whenever you need more room", color = Muted, fontSize = 11.sp)
         Card(modifier = Modifier.fillMaxWidth().border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(12.dp)), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Canvas(modifier = Modifier.fillMaxWidth().height(440.dp).background(Color.White).onSizeChanged { canvasSize = it }.pointerInput(tool, brushColor, brushSize) {
+            Canvas(modifier = Modifier.fillMaxWidth().height(if (expandedSheet) 680.dp else 440.dp).background(Color.White).onSizeChanged { canvasSize = it }.pointerInput(tool, brushColor, brushSize) {
                 detectDragGestures(
                     onDragStart = { activePoints = listOf(it) },
                     onDrag = { change, _ -> change.consume(); activePoints = activePoints + change.position },
@@ -804,6 +812,13 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                     onDragCancel = { activePoints = emptyList() }
                 )
             }) {
+                if (showGrid) {
+                    val step = 32.dp.toPx()
+                    var gx = 0f
+                    while (gx <= size.width) { drawLine(Color(0x1A6688AA), Offset(gx, 0f), Offset(gx, size.height), 0.7.dp.toPx()); gx += step }
+                    var gy = 0f
+                    while (gy <= size.height) { drawLine(Color(0x1A6688AA), Offset(0f, gy), Offset(size.width, gy), 0.7.dp.toPx()); gy += step }
+                }
                 mangaPanelRects(size.width, size.height, pageLayout).forEach { drawRect(Color(0xFF222222), Offset(it.left, it.top), androidx.compose.ui.geometry.Size(it.width, it.height), style = Stroke(width = 3.dp.toPx())) }
                 (strokes + if (activePoints.isNotEmpty()) listOf(MangaStroke(activePoints, if (tool == "ERASER") Color.White else brushColor, if (tool == "ERASER") brushSize * 3f else brushSize)) else emptyList()).forEach { stroke ->
                     stroke.points.zipWithNext().forEach { (from, to) -> drawLine(stroke.color, from, to, stroke.width.dp.toPx(), cap = StrokeCap.Round) }
