@@ -70,7 +70,9 @@ private fun readLatestArtVaultUpdate(): ArtVaultUpdate? {
             }
             if (!apkUrl.startsWith("https://github.com/Asish-codeing/ArtVault-Android/releases/download/")) continue
             if (!digest.matches(Regex("^[a-fA-F0-9]{64}$"))) continue
-            best = ArtVaultUpdate(10000L + releaseNumber, tag.removePrefix("v"), apkUrl, digest.lowercase())
+            // Official release builds use the 20000+ versionCode range. CI debug
+            // builds use 10000+, so the official APK always supersedes them.
+            best = ArtVaultUpdate(20000L + releaseNumber, tag.removePrefix("v"), apkUrl, digest.lowercase())
         }
         return best
     } finally {
@@ -142,18 +144,10 @@ internal fun ArtVaultUpdateChecker() {
                     @Suppress("DEPRECATION")
                     packageInfo.versionCode.toLong()
                 }
-            val installedName = packageInfo.versionName.orEmpty().removePrefix("v")
-            fun versionParts(value: String) = value.split(".").mapNotNull { it.toIntOrNull() }
-            val latestParts = versionParts(latest.versionName)
-            val installedParts = versionParts(installedName)
-            val nameComparison = if (latestParts.isNotEmpty() && installedParts.isNotEmpty()) {
-                val count = maxOf(latestParts.size, installedParts.size)
-                (0 until count).firstNotNullOfOrNull { index ->
-                    val difference = (latestParts.getOrElse(index) { 0 }).compareTo(installedParts.getOrElse(index) { 0 })
-                    difference.takeIf { it != 0 }
-                } ?: 0
-            } else null
-            val needsUpdate = nameComparison?.let { it > 0 } ?: (latest.versionCode > installedCode)
+            // Compare Android versionCodes, not display versionNames. CI and
+            // release workflows have separate run counters, so names can look
+            // newer while the signed release is actually the installable update.
+            val needsUpdate = latest.versionCode > installedCode
             update = latest.takeIf { needsUpdate }
             checkFailed = false
             message = if (needsUpdate) "" else "ArtVault is already up to date."
