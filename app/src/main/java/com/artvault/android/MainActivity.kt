@@ -147,6 +147,25 @@ private data class MangaBubble(
     val text: String
 )
 
+// Chaikin corner-cutting smooths hand-drawn paths while preserving their endpoints.
+private fun stabilizeMangaPoints(points: List<Offset>, strength: Float): List<Offset> {
+    if (points.size < 3 || strength <= 0.02f) return points
+    val passes = (strength * 3f).toInt().coerceIn(1, 3)
+    var result = points
+    repeat(passes) {
+        if (result.size < 3) return@repeat
+        val smoothed = ArrayList<Offset>(result.size * 2)
+        smoothed.add(result.first())
+        result.zipWithNext().forEach { (a, b) ->
+            smoothed.add(Offset(a.x * 0.75f + b.x * 0.25f, a.y * 0.75f + b.y * 0.25f))
+            smoothed.add(Offset(a.x * 0.25f + b.x * 0.75f, a.y * 0.25f + b.y * 0.75f))
+        }
+        smoothed.add(result.last())
+        result = smoothed
+    }
+    return result
+}
+
 private fun mangaPanelRects(width: Float, height: Float, layout: Int): List<Rect> {
     val margin = 18f
     val gap = 12f
@@ -566,6 +585,8 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     var brushColor by remember { mutableStateOf(Color(0xFF17131F)) }
     var brushSize by remember { mutableStateOf(2.8f) }
     var pencilPreset by remember { mutableStateOf("HB") }
+    var stabilizerStrength by remember { mutableStateOf(0.35f) }
+    var symmetryEnabled by remember { mutableStateOf(false) }
     var pageLayout by remember { mutableStateOf(1) }
     var expandedSheet by remember { mutableStateOf(false) }
     var showGrid by remember { mutableStateOf(false) }
@@ -804,7 +825,14 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                     onDrag = { change, _ -> change.consume(); activePoints = activePoints + change.position },
                     onDragEnd = {
                         if (activePoints.isNotEmpty()) {
-                            strokes = strokes + MangaStroke(activePoints, if (tool == "ERASER") Color.White else brushColor, if (tool == "ERASER") brushSize * 3f else brushSize)
+                            val finishedPoints = stabilizeMangaPoints(activePoints, stabilizerStrength)
+                            val strokeColor = if (tool == "ERASER") Color.White else brushColor
+                            val strokeWidth = if (tool == "ERASER") brushSize * 3f else brushSize
+                            val completed = mutableListOf(MangaStroke(finishedPoints, strokeColor, strokeWidth))
+                            if (symmetryEnabled && canvasSize.width > 0) {
+                                completed.add(MangaStroke(finishedPoints.map { Offset(canvasSize.width - it.x, it.y) }, strokeColor, strokeWidth))
+                            }
+                            strokes = strokes + completed
                             redoStrokes = emptyList()
                         }
                         activePoints = emptyList()
@@ -890,7 +918,8 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
             "B" to (Color(0xFF333333) to 2.7f),
             "2B" to (Color(0xFF242424) to 3.4f),
             "4B" to (Color(0xFF171717) to 4.3f),
-            "6B" to (Color(0xFF0B0B0B) to 5.2f)
+            "6B" to (Color(0xFF0B0B0B) to 5.2f),
+            "8B" to (Color(0xFF050505) to 6.4f)
         ).chunked(3).forEach { group ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 group.forEach { (name, preset) ->
@@ -907,6 +936,11 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
         }
         Text("BRUSH SIZE · ${brushSize.toInt()}", color = Muted, fontSize = 12.sp)
         Slider(value = brushSize, onValueChange = { brushSize = it }, valueRange = 1f..16f)
+        Text("LINE STABILIZER · ${(stabilizerStrength * 100).toInt()}%", color = Muted, fontSize = 12.sp)
+        Slider(value = stabilizerStrength, onValueChange = { stabilizerStrength = it }, valueRange = 0f..1f)
+        OutlinedButton(onClick = { symmetryEnabled = !symmetryEnabled }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (symmetryEnabled) "MIRROR DRAWING · ON" else "ENABLE MIRROR DRAWING")
+        }
         Text("COLOURS", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
             palette.forEach { shade -> Box(modifier = Modifier.size(29.dp).background(shade, RoundedCornerShape(50)).border(if (brushColor == shade) 3.dp else 1.dp, if (brushColor == shade) Gold else Muted, RoundedCornerShape(50)).clickable { brushColor = shade; tool = "PEN" }) }
