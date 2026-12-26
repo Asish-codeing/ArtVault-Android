@@ -56,7 +56,6 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
         if(invites.isNotEmpty()){
             Text("INVITATIONS",color=Color(0xFF9CCBFF),fontWeight=FontWeight.Bold)
             invites.forEach { item ->
-                Card(onClick={selectedId=team.id;scope.launch{messages=try{ApiClient.api.teamMessages(team.id)}catch(e:Exception){emptyList()};try{matches=ApiClient.api.teamMatches(team.id);logs=ApiClient.api.teamActivity(team.id)}catch(e:Exception){onNotice("Could not load team match history and activity.")}}},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=if(team.id==selectedId)Color(0xFF1A3150) else Color(0xFF101C30))){
                 Card(Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF14243A))){
                         Text(item.teamName,color=Color.White,fontWeight=FontWeight.Bold)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
