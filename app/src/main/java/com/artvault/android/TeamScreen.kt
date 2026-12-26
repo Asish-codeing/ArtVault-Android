@@ -65,7 +65,6 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                     }
                 }
             }
-        }
         if(teams.isEmpty()){
             Text("CREATE YOUR TEAM",color=Color(0xFF9CCBFF),fontWeight=FontWeight.Bold)
             OutlinedTextField(name,{name=it},label={Text("Team name")},modifier=Modifier.fillMaxWidth())
