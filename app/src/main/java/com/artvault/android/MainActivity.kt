@@ -62,6 +62,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Person
@@ -1408,6 +1409,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 Text(notice, color = Gold, fontSize = 12.sp)
             }
             when (selected) {
+                "Teams" -> TeamScreen(username = username, role = role, isSuperAdmin = isSuperAdmin, onNotice = { notice = it })
                 "Home" -> {
                     Spacer(Modifier.height(22.dp))
                     Card(modifier = Modifier.graphicsLayer { rotationX = heroTilt; translationY = -heroFloat; cameraDistance = 22f * density }.shadow(26.dp, RoundedCornerShape(22.dp)).border(1.dp, HomeCyan.copy(alpha = 0.55f), RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
@@ -1426,7 +1428,8 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         Triple("Explore Art", "Discover drawings from the community", "Explore"),
                         Triple("Manga Studio", "Tap to open your creative workspace", "Studio"),
                         Triple("My Gallery", "Your uploaded artwork", "Gallery"),
-                        Triple("Tasks & XP", "Community challenges and rankings", "Tasks")
+                        Triple("Tasks & XP", "Community challenges and rankings", "Tasks"),
+                        Triple("Team Management", "Build and manage your team", "Teams")
                     ).forEachIndexed { index, item ->
                         val isStudio = item.third == "Studio"
                         val workspaceAccent = when (item.third) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; else -> StudioPink }
@@ -1721,6 +1724,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 Triple("Explore", Icons.Filled.Explore, "Explore"),
                 Triple("Gallery", Icons.Filled.PhotoLibrary, "Gallery"),
                 Triple("Tasks", Icons.Filled.TaskAlt, "Tasks"),
+                Triple("Teams", Icons.Filled.Groups, "Teams"),
                 Triple("FF Tournament", Icons.Filled.LocalFireDepartment, "FF Tournament"),
                 Triple("Profile", Icons.Filled.Person, "Profile")
             )
@@ -1734,7 +1738,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     icon = { if (route == "FF Tournament") Text("🔥FF", fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF783E), fontSize = 12.sp) else androidx.compose.material3.Icon(icon, contentDescription = label) },
                     label = { Text(label) },
                     colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                        selectedIconColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Profile" -> ProfileLilac; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
+                        selectedIconColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF9CCBFF); "Profile" -> ProfileLilac; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
                         selectedTextColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Profile" -> ProfileLilac; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
                         indicatorColor = when (route) { "Explore" -> ExploreBlue.copy(alpha = 0.16f); "Gallery" -> GalleryAmber.copy(alpha = 0.16f); "Tasks" -> TaskGreen.copy(alpha = 0.16f); "Profile" -> ProfileLilac.copy(alpha = 0.16f); "FF Tournament" -> Color(0xFFFF783E).copy(alpha = 0.16f); else -> HomeCyan.copy(alpha = 0.16f) }
                     )
