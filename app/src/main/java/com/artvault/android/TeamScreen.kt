@@ -41,7 +41,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
             val activeTeam=teams.firstOrNull{it.id==id}
             if(id!=null && (isSuperAdmin || activeTeam?.leader.equals(username,true))) eligibleUsers=ApiClient.api.eligibleTeamUsers(id)
             else eligibleUsers=emptyList()
-            if(id!=null){messages=ApiClient.api.teamMessages(id);matches=ApiClient.api.teamMatches(id);logs=ApiClient.api.teamActivity(id)}
+            if(id!=null){messages=try{ApiClient.api.teamMessages(id)}catch(e:Exception){emptyList()};matches=ApiClient.api.teamMatches(id);logs=ApiClient.api.teamActivity(id)}
             else {messages=emptyList();matches=emptyList();logs=emptyList()}
         } catch(e:Exception){onNotice("Team data could not be loaded. Check your connection and session.")}
         finally{busy=false}
@@ -56,7 +56,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
         if(invites.isNotEmpty()){
             Text("INVITATIONS",color=Color(0xFF9CCBFF),fontWeight=FontWeight.Bold)
             invites.forEach { item ->
-                Card(onClick={selectedId=team.id;scope.launch{try{messages=ApiClient.api.teamMessages(team.id);matches=ApiClient.api.teamMatches(team.id);logs=ApiClient.api.teamActivity(team.id)}catch(e:Exception){onNotice("Could not load team details.")}}},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=if(team.id==selectedId)Color(0xFF1A3150) else Color(0xFF101C30))){
+                Card(onClick={selectedId=team.id;scope.launch{messages=try{ApiClient.api.teamMessages(team.id)}catch(e:Exception){emptyList()};try{matches=ApiClient.api.teamMatches(team.id);logs=ApiClient.api.teamActivity(team.id)}catch(e:Exception){onNotice("Could not load team match history and activity.")}}},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=if(team.id==selectedId)Color(0xFF1A3150) else Color(0xFF101C30))){
                     Column(Modifier.padding(12.dp)){
                         Text(item.teamName,color=Color.White,fontWeight=FontWeight.Bold)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
