@@ -57,7 +57,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
             Text("INVITATIONS",color=Color(0xFF9CCBFF),fontWeight=FontWeight.Bold)
             invites.forEach { item ->
                 Card(onClick={selectedId=team.id;scope.launch{messages=try{ApiClient.api.teamMessages(team.id)}catch(e:Exception){emptyList()};try{matches=ApiClient.api.teamMatches(team.id);logs=ApiClient.api.teamActivity(team.id)}catch(e:Exception){onNotice("Could not load team match history and activity.")}}},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=if(team.id==selectedId)Color(0xFF1A3150) else Color(0xFF101C30))){
-                    Column(Modifier.padding(12.dp)){
+                Card(Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF14243A))){
                         Text(item.teamName,color=Color.White,fontWeight=FontWeight.Bold)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             Button(onClick={scope.launch{try{ApiClient.api.respondToTeamInvitation(item.id,TeamInvitationResponse(true));onNotice("Joined team.");refresh()}catch(e:Exception){onNotice("Cannot accept: you may already belong to a team.")}}}){Text("ACCEPT")}
@@ -91,7 +91,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
         if(teams.isNotEmpty()){
             Text(if(admin)"ALL TEAMS" else "YOUR TEAM",color=Color(0xFF9CCBFF),fontWeight=FontWeight.Bold)
             teams.forEach { team ->
-                Card(Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=if(team.id==selectedId)Color(0xFF1A3150) else Color(0xFF101C30)),onClick={selectedId=team.id;scope.launch{try{messages=ApiClient.api.teamMessages(team.id);matches=ApiClient.api.teamMatches(team.id);logs=ApiClient.api.teamActivity(team.id)}catch(e:Exception){onNotice("Could not load team details.")}}}){
+                Card(onClick={selectedId=team.id;scope.launch{messages=try{ApiClient.api.teamMessages(team.id)}catch(e:Exception){emptyList()};try{matches=ApiClient.api.teamMatches(team.id);logs=ApiClient.api.teamActivity(team.id)}catch(e:Exception){onNotice("Could not load team match history and activity.")}}},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=if(team.id==selectedId)Color(0xFF1A3150) else Color(0xFF101C30))){
                     Column(Modifier.padding(12.dp)){Text(team.name,color=Color.White,fontWeight=FontWeight.Bold);Text("Leader: ${team.leader} · ${team.memberCount}/15 members",color=Color(0xFFB5C5DA),fontSize=12.sp)}
                 }
             }
