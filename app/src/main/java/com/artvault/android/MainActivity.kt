@@ -1432,7 +1432,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         Triple("Team Management", "Build and manage your team", "Teams")
                     ).forEachIndexed { index, item ->
                         val isStudio = item.third == "Studio"
-                        val workspaceAccent = when (item.third) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; else -> StudioPink }
+                        val workspaceAccent = when (item.third) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF9CCBFF); else -> StudioPink }
                         val slideDown = if (workspaceExpanded && !isStudio) workspaceShift else 0.dp
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer {
@@ -1739,7 +1739,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     label = { Text(label) },
                     colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
                         selectedIconColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF9CCBFF); "Profile" -> ProfileLilac; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
-                        selectedTextColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Profile" -> ProfileLilac; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
+                        selectedTextColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF9CCBFF); "Profile" -> ProfileLilac; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
                         indicatorColor = when (route) { "Explore" -> ExploreBlue.copy(alpha = 0.16f); "Gallery" -> GalleryAmber.copy(alpha = 0.16f); "Tasks" -> TaskGreen.copy(alpha = 0.16f); "Profile" -> ProfileLilac.copy(alpha = 0.16f); "FF Tournament" -> Color(0xFFFF783E).copy(alpha = 0.16f); else -> HomeCyan.copy(alpha = 0.16f) }
                     )
                 )
