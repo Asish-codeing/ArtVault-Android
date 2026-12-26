@@ -15,6 +15,7 @@ import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Query
 import retrofit2.http.Part
 import retrofit2.http.Path
 import android.content.Context
@@ -121,6 +122,7 @@ data class ChallengeCompleteRequest(val taskKey: String)
 data class ChallengeCompleteResponse(val taskKey: String? = null, val xpAwarded: Int = 0, val totalXp: Int = 0, val weeklyXp: Int = 0, val lifetimeXp: Int = 0)
 data class LeaderboardEntry(val userId: Long, val username: String, val totalXp: Int, val completedChallenges: Int)
 
+data class TeamEligibleUser(val id: Long, val username: String)
 data class TeamMemberItem(val userId: Long, val username: String, val joinedAt: String? = null)
 data class TeamItem(val id: Long, val name: String, val description: String = "", val leaderUserId: Long, val leader: String, val memberCount: Int = 0, val maxMembers: Int = 15, val totalCapacity: Int = 16, val members: List<TeamMemberItem> = emptyList(), val createdAt: String? = null)
 data class TeamEnvelope(val team: TeamItem? = null)
@@ -218,6 +220,8 @@ interface ArtVaultApi {
     suspend fun createTeam(@Body request: TeamRequest): TeamItem
     @GET("api/teams/invitations/me")
     suspend fun myTeamInvitations(): List<TeamInvitationItem>
+    @GET("api/teams/{teamId}/eligible-users")
+    suspend fun eligibleTeamUsers(@Path("teamId") teamId: Long, @Query("q") query: String? = null): List<TeamEligibleUser>
     @POST("api/teams/{teamId}/invitations/{userId}")
     suspend fun inviteToTeam(@Path("teamId") teamId: Long, @Path("userId") userId: Long): MessageResponse
     @POST("api/teams/invitations/{invitationId}/respond")
