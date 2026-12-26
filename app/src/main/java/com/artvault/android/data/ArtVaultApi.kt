@@ -121,6 +121,19 @@ data class ChallengeCompleteRequest(val taskKey: String)
 data class ChallengeCompleteResponse(val taskKey: String? = null, val xpAwarded: Int = 0, val totalXp: Int = 0, val weeklyXp: Int = 0, val lifetimeXp: Int = 0)
 data class LeaderboardEntry(val userId: Long, val username: String, val totalXp: Int, val completedChallenges: Int)
 
+data class TeamMemberItem(val userId: Long, val username: String, val joinedAt: String? = null)
+data class TeamItem(val id: Long, val name: String, val description: String = "", val leaderUserId: Long, val leader: String, val memberCount: Int = 0, val maxMembers: Int = 15, val totalCapacity: Int = 16, val members: List<TeamMemberItem> = emptyList(), val createdAt: String? = null)
+data class TeamEnvelope(val team: TeamItem? = null)
+data class TeamRequest(val name: String, val description: String = "")
+data class TeamInvitationItem(val id: Long, val teamId: Long, val teamName: String, val invitedByUserId: Long, val status: String, val createdAt: String? = null)
+data class TeamInvitationResponse(val accept: Boolean)
+data class TeamMessageItem(val id: Long, val senderUserId: Long, val sender: String, val body: String, val createdAt: String? = null)
+data class TeamMessageRequest(val body: String)
+data class TeamMatchItem(val id: Long, val opponent: String, val result: String, val points: Int, val playedAt: String? = null)
+data class TeamMatchRequest(val opponent: String, val result: String, val points: Int = 0, val playedAt: String? = null)
+data class TeamActivityItem(val id: Long, val actorUserId: Long, val actor: String, val action: String, val details: String = "", val createdAt: String? = null)
+data class TeamLeaderboardItem(val teamId: Long, val teamName: String, val leader: String, val matches: Int, val points: Long, val wins: Long)
+
 interface ArtVaultApi {
     @POST("api/tournaments/freefire/register")
     suspend fun registerFreeFireTeam(@Body request: FreeFireRegistrationRequest): FreeFireRegistration
@@ -196,6 +209,39 @@ interface ArtVaultApi {
 
     @POST("api/payments/admin/{id}/reject")
     suspend fun rejectPayment(@Path("id") id: Long): PaymentRequestItem
+
+    @GET("api/teams")
+    suspend fun teams(): List<TeamItem>
+    @GET("api/teams/me")
+    suspend fun myTeam(): TeamEnvelope
+    @POST("api/teams")
+    suspend fun createTeam(@Body request: TeamRequest): TeamItem
+    @GET("api/teams/invitations/me")
+    suspend fun myTeamInvitations(): List<TeamInvitationItem>
+    @POST("api/teams/{teamId}/invitations/{userId}")
+    suspend fun inviteToTeam(@Path("teamId") teamId: Long, @Path("userId") userId: Long): MessageResponse
+    @POST("api/teams/invitations/{invitationId}/respond")
+    suspend fun respondToTeamInvitation(@Path("invitationId") invitationId: Long, @Body request: TeamInvitationResponse): MessageResponse
+    @PUT("api/teams/{teamId}")
+    suspend fun updateTeam(@Path("teamId") teamId: Long, @Body request: TeamRequest): TeamItem
+    @DELETE("api/teams/{teamId}/members/{userId}")
+    suspend fun removeTeamMember(@Path("teamId") teamId: Long, @Path("userId") userId: Long): MessageResponse
+    @POST("api/teams/{teamId}/leave")
+    suspend fun leaveTeam(@Path("teamId") teamId: Long): MessageResponse
+    @DELETE("api/teams/{teamId}")
+    suspend fun deleteTeam(@Path("teamId") teamId: Long): MessageResponse
+    @GET("api/teams/{teamId}/messages")
+    suspend fun teamMessages(@Path("teamId") teamId: Long): List<TeamMessageItem>
+    @POST("api/teams/{teamId}/messages")
+    suspend fun sendTeamMessage(@Path("teamId") teamId: Long, @Body request: TeamMessageRequest): TeamMessageItem
+    @GET("api/teams/{teamId}/matches")
+    suspend fun teamMatches(@Path("teamId") teamId: Long): List<TeamMatchItem>
+    @POST("api/teams/{teamId}/matches")
+    suspend fun addTeamMatch(@Path("teamId") teamId: Long, @Body request: TeamMatchRequest): TeamMatchItem
+    @GET("api/teams/{teamId}/activity")
+    suspend fun teamActivity(@Path("teamId") teamId: Long): List<TeamActivityItem>
+    @GET("api/teams/leaderboard")
+    suspend fun teamLeaderboard(): List<TeamLeaderboardItem>
 
     @GET("api/admin/status")
     suspend fun adminStatus(): AdminStatus
