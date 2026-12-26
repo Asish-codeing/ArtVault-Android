@@ -71,7 +71,22 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
             Text("CREATE YOUR TEAM",color=Color(0xFF9CCBFF),fontWeight=FontWeight.Bold)
             OutlinedTextField(name,{name=it},label={Text("Team name")},modifier=Modifier.fillMaxWidth())
             OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth())
-            Button(onClick={scope.launch{try{ApiClient.api.createTeam(TeamRequest(name,description));name="";description="";onNotice("Team created. You are the Team Leader.");refresh()}catch(e:Exception){onNotice("Team creation failed. You may already belong to a team.")}}},enabled=name.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("CREATE TEAM")}
+            Button(
+                onClick = {
+                    scope.launch {
+                        try {
+                            ApiClient.api.createTeam(TeamRequest(name, description))
+                            name = ""; description = ""
+                            onNotice("Team created. You are the Team Leader.")
+                            refresh()
+                        } catch (e: Exception) {
+                            onNotice("Team creation failed. You may already belong to a team.")
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = name.isNotBlank()
+            ) { Text("CREATE TEAM") }
         }
         if(teams.isNotEmpty()){
             Text(if(admin)"ALL TEAMS" else "YOUR TEAM",color=Color(0xFF9CCBFF),fontWeight=FontWeight.Bold)
