@@ -17,6 +17,8 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
     val scope=rememberCoroutineScope()
     var teams by remember { mutableStateOf<List<TeamItem>>(emptyList()) }
     var invites by remember { mutableStateOf<List<TeamInvitationItem>>(emptyList()) }
+    var eligibleUsers by remember { mutableStateOf<List<TeamEligibleUser>>(emptyList()) }
+    var userSearch by remember { mutableStateOf("") }
     var ranking by remember { mutableStateOf<List<TeamLeaderboardItem>>(emptyList()) }
     var messages by remember { mutableStateOf<List<TeamMessageItem>>(emptyList()) }
     var matches by remember { mutableStateOf<List<TeamMatchItem>>(emptyList()) }
@@ -35,7 +37,10 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
         try {
             teams=ApiClient.api.teams(); invites=ApiClient.api.myTeamInvitations(); ranking=ApiClient.api.teamLeaderboard()
             if(selectedId==null||teams.none{it.id==selectedId}) selectedId=teams.firstOrNull()?.id
-            val id=selectedId
+            val id=selectedId ?: teams.firstOrNull()?.id
+            val activeTeam=teams.firstOrNull{it.id==id}
+            if(id!=null && (isSuperAdmin || activeTeam?.leader.equals(username,true))) eligibleUsers=ApiClient.api.eligibleTeamUsers(id)
+            else eligibleUsers=emptyList()
             if(id!=null){messages=ApiClient.api.teamMessages(id);matches=ApiClient.api.teamMatches(id);logs=ApiClient.api.teamActivity(id)}
             else {messages=emptyList();matches=emptyList();logs=emptyList()}
         } catch(e:Exception){onNotice("Team data could not be loaded. Check your connection and session.")}
@@ -87,8 +92,14 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                         OutlinedTextField(name,{name=it},label={Text("Team name")},modifier=Modifier.fillMaxWidth())
                         OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth())
                         Button(onClick={scope.launch{try{ApiClient.api.updateTeam(selected.id,TeamRequest(name.ifBlank{selected.name},description));name="";description="";onNotice("Team details saved.");refresh()}catch(e:Exception){onNotice("Update failed.")}}},modifier=Modifier.fillMaxWidth()){Text("SAVE TEAM DETAILS")}
-                        OutlinedTextField(inviteId,{inviteId=it.filter(Char::isDigit)},label={Text("User ID to invite")},modifier=Modifier.fillMaxWidth())
-                        Button(onClick={val id=inviteId.toLongOrNull();if(id==null)onNotice("Enter a valid user ID.")else scope.launch{try{ApiClient.api.inviteToTeam(selected.id,id);inviteId="";onNotice("Invitation sent.")}catch(e:Exception){onNotice("Invite failed: check ID and team capacity.")}}},modifier=Modifier.fillMaxWidth()){Text("INVITE MEMBER")}
+                        OutlinedTextField(userSearch,{userSearch=it},label={Text("Search eligible members")},modifier=Modifier.fillMaxWidth())
+                        eligibleUsers.filter{userSearch.isBlank()||it.username.contains(userSearch,true)}.take(15).forEach { candidate ->
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                                Text(candidate.username,color=Color.White,modifier=Modifier.weight(1f))
+                                TextButton(onClick={scope.launch{try{ApiClient.api.inviteToTeam(selected.id,candidate.id);eligibleUsers=eligibleUsers.filterNot{it.id==candidate.id};onNotice("Invitation sent to ${candidate.username}.")}catch(e:Exception){onNotice("Invite failed: check team capacity.")}}}) { Text("INVITE") }
+                            }
+                        }
+                        if(eligibleUsers.isEmpty()) Text("No eligible users found.",color=Color(0xFFB5C5DA),fontSize=12.sp)
                     }
                     Text("MEMBERS",color=Color(0xFF9CCBFF),fontWeight=FontWeight.Bold)
                     Text("★ ${selected.leader} — TEAM LEADER",color=Color.White)
