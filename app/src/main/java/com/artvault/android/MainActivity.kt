@@ -220,6 +220,9 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ArtVaultApp() {
+    // Keep update detection active for the full app session, not only during session restore.
+    ArtVaultUpdateChecker()
+
     var screen by remember { mutableStateOf("welcome") }
     var username by remember { mutableStateOf("") }
     var accountRole by remember { mutableStateOf("USER") }
@@ -255,8 +258,6 @@ private fun ArtVaultApp() {
                 Spacer(Modifier.height(12.dp))
                 Text("RESTORING YOUR ARTVAULT SESSION…", color = Muted, fontSize = 12.sp)
             }
-            // Check for app updates independently while session restoration is running.
-            ArtVaultUpdateChecker()
         }
     } else Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
         Box(Modifier.fillMaxSize()) {
