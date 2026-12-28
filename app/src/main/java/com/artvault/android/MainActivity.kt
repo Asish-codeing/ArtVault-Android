@@ -1316,6 +1316,42 @@ private fun FreeFireTournamentScreen(isAdmin: Boolean) {
     }
 }
 
+
+@Composable
+private fun AdminPremiumDashboard(
+    requests: List<MembershipPaymentRequestItem>,
+    onRefresh: () -> Unit,
+    onApprove: (Long) -> Unit,
+    onReject: (Long) -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
+        Text("ADMIN DASHBOARD", color = Gold, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+        Text("Premium payment verification", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Review ₹20/year membership requests. Verify the payment reference before approving.", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) { Text("REFRESH PREMIUM REQUESTS") }
+        if (requests.isEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text("No premium requests found.", color = Muted)
+        }
+        requests.sortedByDescending { it.submittedAt ?: "" }.forEach { request ->
+            Card(Modifier.fillMaxWidth().padding(vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(request.username, color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("₹${request.amount} · ${request.plan} · ${request.status}", color = Muted, fontSize = 12.sp)
+                    Text("Transaction reference: ${request.transactionId}", color = Gold, fontSize = 12.sp)
+                    if (request.status.equals("PENDING", true)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { onApprove(request.id) }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("APPROVE") }
+                            OutlinedButton(onClick = { onReject(request.id) }) { Text("REJECT") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MainDashboard(username: String, role: String, status: String, onLogout: () -> Unit) {
     val dashboardMotion = rememberInfiniteTransition(label = "dashboard-depth")
@@ -1705,6 +1741,34 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 "Studio" -> {
                     MangaStudio(onSaved = { awardChallenge("create-manga") })
                 }
+                "Admin" -> {
+                    AdminPremiumDashboard(
+                        requests = membershipRequests,
+                        onRefresh = { refreshMembership() },
+                        onApprove = { requestId ->
+                            scope.launch {
+                                try {
+                                    ApiClient.api.approveMembershipRequest(requestId)
+                                    notice = "Premium request approved."
+                                    refreshMembership()
+                                } catch (e: Exception) {
+                                    notice = "Approval failed. Check admin access and verify the payment reference."
+                                }
+                            }
+                        },
+                        onReject = { requestId ->
+                            scope.launch {
+                                try {
+                                    ApiClient.api.rejectMembershipRequest(requestId)
+                                    notice = "Premium request rejected."
+                                    refreshMembership()
+                                } catch (e: Exception) {
+                                    notice = "Rejection failed. Check admin access and connection."
+                                }
+                            }
+                        }
+                    )
+                }
                 "Profile" -> {
                     Spacer(Modifier.height(18.dp))
                     Text("MY PROFILE", color = ProfileLilac, fontWeight = FontWeight.Bold)
@@ -1876,15 +1940,16 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             }
         }
         NavigationBar(containerColor = Panel) {
-            val items = listOf(
-                Triple("Home", Icons.Filled.Home, "Home"),
-                Triple("Explore", Icons.Filled.Explore, "Explore"),
-                Triple("Gallery", Icons.Filled.PhotoLibrary, "Gallery"),
-                Triple("Tasks", Icons.Filled.TaskAlt, "Tasks"),
-                Triple("Teams", Icons.Filled.Groups, "Teams"),
-                Triple("FF Tournament", Icons.Filled.LocalFireDepartment, "FF Tournament"),
-                Triple("Profile", Icons.Filled.Person, "Profile")
-            )
+            val items = buildList {
+                add(Triple("Home", Icons.Filled.Home, "Home"))
+                add(Triple("Explore", Icons.Filled.Explore, "Explore"))
+                add(Triple("Gallery", Icons.Filled.PhotoLibrary, "Gallery"))
+                add(Triple("Tasks", Icons.Filled.TaskAlt, "Tasks"))
+                add(Triple("Teams", Icons.Filled.Groups, "Teams"))
+                add(Triple("FF Tournament", Icons.Filled.LocalFireDepartment, "FF Tournament"))
+                if (role.equals("ADMIN", ignoreCase = true)) add(Triple("Admin", Icons.Filled.AdminPanelSettings, "Admin"))
+                add(Triple("Profile", Icons.Filled.Person, "Profile"))
+            }
             items.forEach { (label, icon, route) ->
                 NavigationBarItem(
                     selected = selected == route,
@@ -1895,9 +1960,9 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     icon = { if (route == "FF Tournament") Text("🔥FF", fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF783E), fontSize = 12.sp) else androidx.compose.material3.Icon(icon, contentDescription = label) },
                     label = { Text(label) },
                     colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                        selectedIconColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF9CCBFF); "Profile" -> ProfileLilac; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
-                        selectedTextColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF9CCBFF); "Profile" -> ProfileLilac; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
-                        indicatorColor = when (route) { "Explore" -> ExploreBlue.copy(alpha = 0.16f); "Gallery" -> GalleryAmber.copy(alpha = 0.16f); "Tasks" -> TaskGreen.copy(alpha = 0.16f); "Profile" -> ProfileLilac.copy(alpha = 0.16f); "FF Tournament" -> Color(0xFFFF783E).copy(alpha = 0.16f); else -> HomeCyan.copy(alpha = 0.16f) }
+                        selectedIconColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF9CCBFF); "Profile" -> ProfileLilac; "Admin" -> Gold; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
+                        selectedTextColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF9CCBFF); "Profile" -> ProfileLilac; "Admin" -> Gold; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
+                        indicatorColor = when (route) { "Explore" -> ExploreBlue.copy(alpha = 0.16f); "Gallery" -> GalleryAmber.copy(alpha = 0.16f); "Tasks" -> TaskGreen.copy(alpha = 0.16f); "Profile" -> ProfileLilac.copy(alpha = 0.16f); "Admin" -> Gold.copy(alpha = 0.16f); "FF Tournament" -> Color(0xFFFF783E).copy(alpha = 0.16f); else -> HomeCyan.copy(alpha = 0.16f) }
                     )
                 )
             }
