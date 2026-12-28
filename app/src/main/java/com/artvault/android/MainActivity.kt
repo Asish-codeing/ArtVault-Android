@@ -25,6 +25,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
@@ -118,6 +122,9 @@ import com.artvault.android.data.PaymentRequestItem
 import com.artvault.android.data.AdminUser
 import com.artvault.android.data.UserRoleUpdateRequest
 import com.artvault.android.data.LikeStatus
+import com.artvault.android.data.MembershipStatus
+import com.artvault.android.data.MembershipSubmission
+import com.artvault.android.data.MembershipPaymentRequestItem
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MultipartBody
@@ -126,17 +133,17 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 import java.io.IOException
 
-private val Ink = Color(0xFF050A14)
-private val Panel = Color(0xFF101C30)
-private val Violet = Color(0xFF3478D4)
-private val Gold = Color(0xFF9CCBFF)
-private val HomeCyan = Color(0xFF65B8FF)
-private val ExploreBlue = Color(0xFF4D9BFF)
-private val GalleryAmber = Color(0xFF8CB9F0)
-private val TaskGreen = Color(0xFF65C5D8)
-private val StudioPink = Color(0xFF8DABFF)
-private val ProfileLilac = Color(0xFFB2C8F5)
-private val Muted = Color(0xFFB5C5DA)
+private val Ink = Color(0xFF070709)
+private val Panel = Color(0xFF151519)
+private val Violet = Color(0xFF9B7BCE)
+private val Gold = Color(0xFFF0EDF5)
+private val HomeCyan = Color(0xFFD8D4DF)
+private val ExploreBlue = Color(0xFFBDB7C8)
+private val GalleryAmber = Color(0xFFA9A2B4)
+private val TaskGreen = Color(0xFFC4BECF)
+private val StudioPink = Color(0xFFB9A1E0)
+private val ProfileLilac = Color(0xFFD0C2E8)
+private val Muted = Color(0xFFA8A4AE)
 
 private data class MangaStroke(
     val points: List<Offset>,
@@ -249,21 +256,45 @@ private fun ArtVaultApp() {
     }
 
     if (restoringSession) {
+        val introMotion = rememberInfiniteTransition(label = "artvault-intro-motion")
+        val introPulse by introMotion.animateFloat(
+            initialValue = 0.92f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(animation = tween(1500), repeatMode = RepeatMode.Reverse),
+            label = "intro-logo-pulse"
+        )
         Box(
             modifier = Modifier.fillMaxSize().background(Ink),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = Violet)
+                Text(
+                    "✦",
+                    color = Gold,
+                    fontSize = 54.sp,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = introPulse
+                        scaleY = introPulse
+                        shadowElevation = 24.dp.toPx()
+                    }
+                )
+                Text("ART VAULT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+                Spacer(Modifier.height(18.dp))
+                CircularProgressIndicator(color = Violet, strokeWidth = 2.dp)
                 Spacer(Modifier.height(12.dp))
-                Text("RESTORING YOUR ARTVAULT SESSION…", color = Muted, fontSize = 12.sp)
+                Text("PREPARING YOUR CREATIVE WORLD", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
             }
         }
     } else Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
         Box(Modifier.fillMaxSize()) {
             SmokeBackdrop(Modifier.fillMaxSize())
             ArtVaultUpdateChecker()
-            when (screen) {
+            AnimatedContent(
+                targetState = screen,
+                transitionSpec = { fadeIn(tween(280)) togetherWith fadeOut(tween(180)) },
+                label = "artvault-screen-transition"
+            ) { targetScreen ->
+            when (targetScreen) {
             "welcome" -> WelcomeScreen(
                 notice = status,
                 onLogin = { screen = "login" },
@@ -284,6 +315,7 @@ private fun ArtVaultApp() {
                 onMessage = { status = it }
             )
             else -> MainDashboard(username = username, role = accountRole, status = status, onLogout = { ApiClient.clearSession(); username = ""; accountRole = "USER"; status = "You have been logged out."; screen = "welcome" })
+            }
             }
         }
     }
@@ -306,7 +338,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
         label = "smoke-rise"
     )
     Canvas(modifier = modifier) {
-        drawRect(Color(0xFF040914))
+        drawRect(Color(0xFF070709))
         val w = size.width
         val h = size.height
         val puffs = listOf(
@@ -328,9 +360,9 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0x66529DFF),
-                        Color(0x35416CC2),
-                        Color(0x16304F91),
+                        Color(0x664C3A70),
+                        Color(0x353B3150),
+                        Color(0x162A2438),
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),
@@ -341,7 +373,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x245FA8F0), Color(0x184B8FE8), Color.Transparent),
+                    colors = listOf(Color(0x244B3A70), Color(0x18372B50), Color.Transparent),
                     center = Offset(cx - radius * 0.18f, cy - radius * 0.22f),
                     radius = radius * 0.62f
                 ),
@@ -351,7 +383,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             // Offset shadow and highlight layers create a deeper, rolling smoke volume.
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x284078C9), Color(0x12243F78), Color.Transparent),
+                    colors = listOf(Color(0x28433260), Color(0x12251D35), Color.Transparent),
                     center = Offset(cx + radius * 0.16f, cy + radius * 0.18f),
                     radius = radius * 0.78f
                 ),
@@ -360,7 +392,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x1E9CCBFF), Color.Transparent),
+                    colors = listOf(Color(0x1E8064B8), Color.Transparent),
                     center = Offset(cx - radius * 0.28f, cy - radius * 0.30f),
                     radius = radius * 0.30f
                 ),
@@ -385,6 +417,12 @@ private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () ->
         animationSpec = infiniteRepeatable(animation = tween(2600), repeatMode = RepeatMode.Reverse),
         label = "logo-rotation"
     )
+    val logoPulse by motion.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(animation = tween(2200), repeatMode = RepeatMode.Reverse),
+        label = "logo-pulse"
+    )
     Column(
         modifier = Modifier.fillMaxSize()
              .background(Color.Transparent)
@@ -393,8 +431,13 @@ private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () ->
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("✦", color = Gold, fontSize = 48.sp, modifier = Modifier.graphicsLayer { rotationY = logoRotation; shadowElevation = 18.dp.toPx() })
-        Text("ART VAULT", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, color = Color(0xFF78B8FF))
+        Text("✦", color = Gold, fontSize = 48.sp, modifier = Modifier.graphicsLayer {
+            rotationY = logoRotation
+            scaleX = logoPulse
+            scaleY = logoPulse
+            shadowElevation = 18.dp.toPx()
+        })
+        Text("ART VAULT", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, color = Color(0xFFE4D9F5))
         Text("YOUR ART. YOUR WORLD.", color = Gold, fontSize = 12.sp, letterSpacing = 2.sp)
         Spacer(Modifier.height(28.dp))
         Card(modifier = Modifier.shadow(24.dp, RoundedCornerShape(28.dp)).border(1.dp, Violet.copy(alpha = 0.38f), RoundedCornerShape(28.dp)), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
@@ -609,6 +652,24 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     var aiText by remember { mutableStateOf("") }
     var aiBusy by remember { mutableStateOf(false) }
     var aiMessage by remember { mutableStateOf("Choose an AI tool to get started.") }
+
+    // Keep the zoomed page reachable: translations are bounded to the visible canvas size.
+    fun setCanvasZoom(requested: Float) {
+        val next = requested.coerceIn(1f, 3f)
+        canvasZoom = next
+        val maxX = canvasSize.width * (next - 1f) / 2f
+        val maxY = canvasSize.height * (next - 1f) / 2f
+        canvasPanX = if (next == 1f) 0f else canvasPanX.coerceIn(-maxX, maxX)
+        canvasPanY = if (next == 1f) 0f else canvasPanY.coerceIn(-maxY, maxY)
+    }
+    fun panCanvas(dx: Float, dy: Float) {
+        if (canvasZoom <= 1f) return
+        val maxX = canvasSize.width * (canvasZoom - 1f) / 2f
+        val maxY = canvasSize.height * (canvasZoom - 1f) / 2f
+        canvasPanX = (canvasPanX + dx).coerceIn(-maxX, maxX)
+        canvasPanY = (canvasPanY + dy).coerceIn(-maxY, maxY)
+    }
+
     val aiScope = rememberCoroutineScope()
     val aiImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -821,19 +882,19 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
         }
         Text("CANVAS ZOOM & NAVIGATION", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { canvasZoom = (canvasZoom - 0.2f).coerceAtLeast(1f); if (canvasZoom == 1f) { canvasPanX = 0f; canvasPanY = 0f } }, modifier = Modifier.weight(1f), enabled = canvasZoom > 1f) { Text("− ZOOM OUT") }
+            OutlinedButton(onClick = { setCanvasZoom(canvasZoom - 0.2f) }, modifier = Modifier.weight(1f), enabled = canvasZoom > 1f) { Text("− ZOOM OUT") }
             Text("${(canvasZoom * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Bold)
-            OutlinedButton(onClick = { canvasZoom = (canvasZoom + 0.2f).coerceAtMost(3f) }, modifier = Modifier.weight(1f), enabled = canvasZoom < 3f) { Text("+ ZOOM IN") }
-            TextButton(onClick = { canvasZoom = 1f; canvasPanX = 0f; canvasPanY = 0f }) { Text("FIT") }
+            OutlinedButton(onClick = { setCanvasZoom(canvasZoom + 0.2f) }, modifier = Modifier.weight(1f), enabled = canvasZoom < 3f) { Text("+ ZOOM IN") }
+            TextButton(onClick = { setCanvasZoom(1f) }) { Text("FIT") }
         }
-        Slider(value = canvasZoom, onValueChange = { canvasZoom = it }, valueRange = 1f..3f)
+        Slider(value = canvasZoom, onValueChange = { setCanvasZoom(it) }, valueRange = 1f..3f)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("PAN", color = Muted, fontSize = 11.sp)
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { canvasPanY -= 48f }, enabled = canvasZoom > 1f) { Text("↑") }
-            OutlinedButton(onClick = { canvasPanX -= 48f }, enabled = canvasZoom > 1f) { Text("←") }
-            OutlinedButton(onClick = { canvasPanX += 48f }, enabled = canvasZoom > 1f) { Text("→") }
-            OutlinedButton(onClick = { canvasPanY += 48f }, enabled = canvasZoom > 1f) { Text("↓") }
+            OutlinedButton(onClick = { panCanvas(0f, -48f) }, enabled = canvasZoom > 1f && canvasPanY > -(canvasSize.height * (canvasZoom - 1f) / 2f)) { Text("↑") }
+            OutlinedButton(onClick = { panCanvas(-48f, 0f) }, enabled = canvasZoom > 1f && canvasPanX > -(canvasSize.width * (canvasZoom - 1f) / 2f)) { Text("←") }
+            OutlinedButton(onClick = { panCanvas(48f, 0f) }, enabled = canvasZoom > 1f && canvasPanX < (canvasSize.width * (canvasZoom - 1f) / 2f)) { Text("→") }
+            OutlinedButton(onClick = { panCanvas(0f, 48f) }, enabled = canvasZoom > 1f && canvasPanY < (canvasSize.height * (canvasZoom - 1f) / 2f)) { Text("↓") }
         }
         Text("Zoom up to 300% for detail work. Use the arrows to move around the enlarged page; FIT resets the view.", color = Muted, fontSize = 11.sp)
         Text("SHEET WORKSPACE", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1291,6 +1352,10 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     var newComment by remember { mutableStateOf("") }
     var commentBusy by remember { mutableStateOf(false) }
     var paymentRequests by remember { mutableStateOf<List<PaymentRequestItem>>(emptyList()) }
+    var membershipStatus by remember { mutableStateOf(MembershipStatus()) }
+    var membershipRequests by remember { mutableStateOf<List<MembershipPaymentRequestItem>>(emptyList()) }
+    var membershipTransactionId by remember { mutableStateOf("") }
+    var membershipBusy by remember { mutableStateOf(false) }
     var adminUsers by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
     var isSuperAdmin by remember { mutableStateOf(false) }
     var pendingDeleteMember by remember { mutableStateOf<AdminUser?>(null) }
@@ -1355,6 +1420,19 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             catch (e: Exception) { notice = "Admin requests could not be loaded. Please check the admin session." }
         }
     }
+
+    fun refreshMembership() {
+        scope.launch {
+            try {
+                membershipStatus = ApiClient.api.membershipStatus()
+                if (role.equals("ADMIN", ignoreCase = true)) {
+                    membershipRequests = ApiClient.api.membershipPaymentRequests()
+                }
+            } catch (_: Exception) {
+                notice = "Premium membership details could not be loaded. Check your sign-in session."
+            }
+        }
+    }
     fun refreshAdminUsers() {
         if (!role.equals("ADMIN", ignoreCase = true)) return
         scope.launch {
@@ -1373,7 +1451,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             awardChallenge("explore-community")
         }
     }
-    LaunchedEffect(role) { refreshPaymentRequests(); refreshAdminUsers() }
+    LaunchedEffect(role) { refreshPaymentRequests(); refreshAdminUsers(); refreshMembership() }
 
     if (pendingDeleteMember != null) {
         val member = pendingDeleteMember!!
@@ -1401,7 +1479,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
 
     Column(Modifier.fillMaxSize().background(Color.Transparent)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
-            Text("ART VAULT", color = Color(0xFF78B8FF), fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+            Text("ART VAULT", color = Color(0xFFE4D9F5), fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             Spacer(Modifier.height(18.dp))
             Text("Welcome, $username", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text(status, color = Muted)
@@ -1464,8 +1542,20 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 }
                 "Explore", "Gallery" -> {
                     Spacer(Modifier.height(18.dp))
-                    Text(if (selected == "Explore") "COMMUNITY ARTWORK" else "MY GALLERY",
-                        color = if (selected == "Explore") ExploreBlue else GalleryAmber, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text(
+                        if (selected == "Explore") "COMMUNITY ARTWORK" else "MY GALLERY",
+                        color = if (selected == "Explore") ExploreBlue else GalleryAmber,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp
+                    )
+                    Text(
+                        if (selected == "Explore") "A curated space for fresh ideas and original creations."
+                        else "Your creative collection, all in one place.",
+                        color = Muted,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        modifier = Modifier.padding(top = 5.dp, bottom = 4.dp)
+                    )
                     Spacer(Modifier.height(10.dp))
                     if (selected == "Gallery") {
                         OutlinedTextField(
@@ -1621,6 +1711,41 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     Spacer(Modifier.height(8.dp))
                     Text("Username: $username", color = Muted)
                     Text("Account role: $role", color = Muted)
+                    Spacer(Modifier.height(16.dp))
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("ARTVAULT PREMIUM", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text("₹20 / year", color = Violet, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text(if (membershipStatus.active) "ACTIVE · Expires ${membershipStatus.expiresAt ?: "date unavailable"}" else "NOT ACTIVE · Payment verification required", color = if (membershipStatus.active) Color(0xFF9DDBB0) else Muted, fontSize = 12.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Includes Manga Studio, Artist Profile, Creator Cloud and Team Tools. Team Leader status is separate.", color = Muted, fontSize = 12.sp)
+                            if (!membershipStatus.active) {
+                                Spacer(Modifier.height(12.dp))
+                                Text("After paying through the official ArtVault payment channel, enter your transaction reference for manual admin verification.", color = Muted, fontSize = 12.sp)
+                                OutlinedTextField(value = membershipTransactionId, onValueChange = { membershipTransactionId = it }, label = { Text("UPI transaction / reference ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Spacer(Modifier.height(8.dp))
+                                Button(enabled = !membershipBusy && membershipTransactionId.trim().length >= 5, onClick = {
+                                    membershipBusy = true
+                                    scope.launch {
+                                        try {
+                                            val result = ApiClient.api.submitMembershipRequest(MembershipSubmission(membershipTransactionId.trim()))
+                                            notice = "Premium request submitted: ${result.status}. It will activate after admin verification."
+                                            membershipTransactionId = ""
+                                            refreshMembership()
+                                        } catch (e: HttpException) {
+                                            notice = e.response()?.errorBody()?.string()?.take(180) ?: "Membership request failed (HTTP ${e.code()})."
+                                        } catch (_: Exception) {
+                                            notice = "Membership request could not be submitted. Check your connection."
+                                        } finally { membershipBusy = false }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                                    Text(if (membershipBusy) "SUBMITTING..." else "REQUEST PREMIUM")
+                                }
+                            }
+                            TextButton(onClick = { refreshMembership() }) { Text("REFRESH MEMBERSHIP STATUS") }
+                        }
+                    }
                     Spacer(Modifier.height(18.dp))
                     OutlinedButton(
                         onClick = {
@@ -1667,6 +1792,37 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                 }
                             }
                         }
+                        Spacer(Modifier.height(20.dp))
+                        Text("PREMIUM PAYMENT REVIEWS", color = Gold, fontWeight = FontWeight.Bold)
+                        membershipRequests.sortedByDescending { it.submittedAt ?: "" }.forEach { request ->
+                            Card(Modifier.fillMaxWidth().padding(vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(request.username, fontWeight = FontWeight.Bold)
+                                    Text("₹${request.amount} · ${request.plan} · ${request.status}", color = Muted, fontSize = 12.sp)
+                                    Text("Reference: ${request.transactionId}", color = Gold, fontSize = 12.sp)
+                                    if (request.status.equals("PENDING", true)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(onClick = {
+                                                scope.launch {
+                                                    try {
+                                                        ApiClient.api.approveMembershipRequest(request.id)
+                                                        notice = "Premium activated for ${request.username}."
+                                                        refreshMembership()
+                                                    } catch (_: Exception) { notice = "Approval failed. Verify the payment before approving." }
+                                                }
+                                            }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("APPROVE") }
+                                            OutlinedButton(onClick = {
+                                                scope.launch {
+                                                    try { ApiClient.api.rejectMembershipRequest(request.id); refreshMembership(); notice = "Membership request rejected." }
+                                                    catch (_: Exception) { notice = "Could not reject membership request." }
+                                                }
+                                            }) { Text("REJECT") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        TextButton(onClick = { refreshMembership() }) { Text("REFRESH PREMIUM REQUESTS") }
                         Spacer(Modifier.height(20.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
