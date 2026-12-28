@@ -1504,8 +1504,20 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 }
                 "Explore", "Gallery" -> {
                     Spacer(Modifier.height(18.dp))
-                    Text(if (selected == "Explore") "COMMUNITY ARTWORK" else "MY GALLERY",
-                        color = if (selected == "Explore") ExploreBlue else GalleryAmber, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text(
+                        if (selected == "Explore") "COMMUNITY ARTWORK" else "MY GALLERY",
+                        color = if (selected == "Explore") ExploreBlue else GalleryAmber,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp
+                    )
+                    Text(
+                        if (selected == "Explore") "A curated space for fresh ideas and original creations."
+                        else "Your creative collection, all in one place.",
+                        color = Muted,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        modifier = Modifier.padding(top = 5.dp, bottom = 4.dp)
+                    )
                     Spacer(Modifier.height(10.dp))
                     if (selected == "Gallery") {
                         OutlinedTextField(
