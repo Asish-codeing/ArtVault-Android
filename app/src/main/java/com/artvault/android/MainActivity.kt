@@ -66,7 +66,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -1948,7 +1947,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 add(Triple("Tasks", Icons.Filled.TaskAlt, "Tasks"))
                 add(Triple("Teams", Icons.Filled.Groups, "Teams"))
                 add(Triple("FF Tournament", Icons.Filled.LocalFireDepartment, "FF Tournament"))
-                if (role.equals("ADMIN", ignoreCase = true)) add(Triple("Admin", Icons.Filled.AdminPanelSettings, "Admin"))
+                if (role.equals("ADMIN", ignoreCase = true)) add(Triple("Admin", Icons.Filled.Groups, "Admin"))
                 add(Triple("Profile", Icons.Filled.Person, "Profile"))
             }
             items.forEach { (label, icon, route) ->
