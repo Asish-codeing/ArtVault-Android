@@ -1566,7 +1566,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         Triple("Explore Art", Icons.Filled.Explore, "Explore"),
                         Triple("My Gallery", Icons.Filled.PhotoLibrary, "Gallery"),
                         Triple("Tasks", Icons.Filled.TaskAlt, "Tasks"),
-                        Triple("Manga Studio", Icons.Filled.PhotoLibrary, "Manga Studio")
+                        Triple("Manga Studio", Icons.Filled.PhotoLibrary, "Studio")
                     ) + listOf(
                         Triple("Teams", Icons.Filled.Groups, "Teams"),
                         Triple("FF Tournament", Icons.Filled.LocalFireDepartment, "FF Tournament")
