@@ -224,9 +224,6 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ArtVaultApp() {
-    // Keep update detection active for the full app session, not only during session restore.
-    ArtVaultUpdateChecker()
-
     var screen by remember { mutableStateOf("welcome") }
     var username by remember { mutableStateOf("") }
     var accountRole by remember { mutableStateOf("USER") }
