@@ -25,6 +25,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
@@ -263,7 +267,12 @@ private fun ArtVaultApp() {
         Box(Modifier.fillMaxSize()) {
             SmokeBackdrop(Modifier.fillMaxSize())
             ArtVaultUpdateChecker()
-            when (screen) {
+            AnimatedContent(
+                targetState = screen,
+                transitionSpec = { fadeIn(tween(280)) togetherWith fadeOut(tween(180)) },
+                label = "artvault-screen-transition"
+            ) { targetScreen ->
+            when (targetScreen) {
             "welcome" -> WelcomeScreen(
                 notice = status,
                 onLogin = { screen = "login" },
@@ -284,6 +293,7 @@ private fun ArtVaultApp() {
                 onMessage = { status = it }
             )
             else -> MainDashboard(username = username, role = accountRole, status = status, onLogout = { ApiClient.clearSession(); username = ""; accountRole = "USER"; status = "You have been logged out."; screen = "welcome" })
+            }
             }
         }
     }
@@ -385,6 +395,12 @@ private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () ->
         animationSpec = infiniteRepeatable(animation = tween(2600), repeatMode = RepeatMode.Reverse),
         label = "logo-rotation"
     )
+    val logoPulse by motion.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(animation = tween(2200), repeatMode = RepeatMode.Reverse),
+        label = "logo-pulse"
+    )
     Column(
         modifier = Modifier.fillMaxSize()
              .background(Color.Transparent)
@@ -393,7 +409,12 @@ private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () ->
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("✦", color = Gold, fontSize = 48.sp, modifier = Modifier.graphicsLayer { rotationY = logoRotation; shadowElevation = 18.dp.toPx() })
+        Text("✦", color = Gold, fontSize = 48.sp, modifier = Modifier.graphicsLayer {
+            rotationY = logoRotation
+            scaleX = logoPulse
+            scaleY = logoPulse
+            shadowElevation = 18.dp.toPx()
+        })
         Text("ART VAULT", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, color = Color(0xFFE4D9F5))
         Text("YOUR ART. YOUR WORLD.", color = Gold, fontSize = 12.sp, letterSpacing = 2.sp)
         Spacer(Modifier.height(28.dp))
