@@ -69,6 +69,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.TaskAlt
@@ -81,8 +82,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -1368,6 +1372,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
         label = "hero-float"
     )
     var selected by remember { mutableStateOf("Home") }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var workspaceExpanded by remember { mutableStateOf(false) }
     val workspaceShift by animateDpAsState(targetValue = if (workspaceExpanded) 30.dp else 0.dp, animationSpec = tween(520), label = "workspace-scroll-shift")
     var drawings by remember { mutableStateOf<List<Drawing>>(emptyList()) }
@@ -1513,9 +1518,121 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
         )
     }
 
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        scrimColor = Color.Black.copy(alpha = 0.72f),
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = Color(0xFF111114),
+                drawerContentColor = Color.White,
+                drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
+            ) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 22.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier.size(52.dp).background(Color(0xFF29292E), RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF77777F), RoundedCornerShape(18.dp)),
+                            contentAlignment = Alignment.Center
+                        ) { Text("A", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black) }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("ARTVAULT", color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                            Text("CREATOR COMMUNITY", color = Muted, fontSize = 9.sp, letterSpacing = 1.2.sp)
+                        }
+                        IconButton(onClick = { scope.launch { drawerState.close() } }) {
+                            androidx.compose.material3.Icon(Icons.Filled.Menu, contentDescription = "Close menu", tint = Color(0xFFD8D8DC))
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF202024))
+                    ) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(44.dp).background(Color(0xFF3A3A40), RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
+                                androidx.compose.material3.Icon(Icons.Filled.Person, contentDescription = null, tint = Color(0xFFE2E2E5))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(username, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(if (role.equals("ADMIN", true)) "ADMIN ACCOUNT" else "ARTVAULT MEMBER", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    Text("WORKSPACE", color = Color(0xFF929298), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp, modifier = Modifier.padding(start = 12.dp, bottom = 8.dp))
+                    val menuItems = listOf(
+                        Triple("Home", Icons.Filled.Home, "Home"),
+                        Triple("Explore Art", Icons.Filled.Explore, "Explore"),
+                        Triple("My Gallery", Icons.Filled.PhotoLibrary, "Gallery"),
+                        Triple("Tasks", Icons.Filled.TaskAlt, "Tasks"),
+                        Triple("Manga Studio", Icons.Filled.PhotoLibrary, "Manga Studio")
+                    ) + listOf(
+                        Triple("Teams", Icons.Filled.Groups, "Teams"),
+                        Triple("FF Tournament", Icons.Filled.LocalFireDepartment, "FF Tournament")
+                    ) + (if (role.equals("ADMIN", ignoreCase = true)) listOf(Triple("Admin Dashboard", Icons.Filled.Groups, "Admin")) else emptyList()) +
+                        listOf(Triple("My Profile & Premium", Icons.Filled.Person, "Profile"))
+                    menuItems.forEach { (label, icon, route) ->
+                        val active = selected == route
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(vertical = 3.dp)
+                                .background(if (active) Color(0xFF303035) else Color.Transparent, RoundedCornerShape(14.dp))
+                                .clickable {
+                                    selected = route
+                                    if (route == "Explore" || route == "Gallery") refreshArtwork()
+                                    scope.launch { drawerState.close() }
+                                }
+                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            androidx.compose.material3.Icon(icon, contentDescription = label, tint = if (active) Color.White else Color(0xFFBFC0C5), modifier = Modifier.size(21.dp))
+                            Spacer(Modifier.width(16.dp))
+                            Text(label, color = if (active) Color.White else Color(0xFFD0D0D4), fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp)
+                            if (active) {
+                                Spacer(Modifier.weight(1f))
+                                Box(Modifier.size(6.dp).background(Color(0xFFD8D8DC), RoundedCornerShape(3.dp)))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    androidx.compose.material3.HorizontalDivider(color = Color(0xFF34343A))
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            scope.launch {
+                                try {
+                                    ApiClient.api.logout()
+                                    ApiClient.clearSession()
+                                    drawerState.close()
+                                    onLogout()
+                                } catch (_: Exception) { notice = "Logout could not be confirmed. Please try again." }
+                            }
+                        }.padding(horizontal = 12.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("↪", color = Color(0xFFD8D8DC), fontSize = 20.sp)
+                        Spacer(Modifier.width(16.dp))
+                        Text("Log out", color = Color(0xFFD8D8DC), fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("ARTVAULT · CREATE. CONNECT. INSPIRE.", color = Color(0xFF77777F), fontSize = 9.sp, letterSpacing = 0.8.sp)
+                }
+            }
+        }
+    ) {
     Column(Modifier.fillMaxSize().background(Color.Transparent)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
-            Text("ART VAULT", color = Color(0xFFE4D9F5), fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                    androidx.compose.material3.Icon(Icons.Filled.Menu, contentDescription = "Open navigation menu", tint = Color(0xFFD8D8DC))
+                }
+                Spacer(Modifier.width(4.dp))
+                Column {
+                    Text("ART VAULT", color = Color(0xFFE4E4E7), fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+                    Text("CREATE. CONNECT. INSPIRE.", color = Muted, fontSize = 9.sp, letterSpacing = 1.1.sp)
+                }
+            }
             Spacer(Modifier.height(18.dp))
             Text("Welcome, $username", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text(status, color = Muted)
@@ -1939,34 +2056,8 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 }
             }
         }
-        NavigationBar(containerColor = Panel) {
-            val items = buildList {
-                add(Triple("Home", Icons.Filled.Home, "Home"))
-                add(Triple("Explore", Icons.Filled.Explore, "Explore"))
-                add(Triple("Gallery", Icons.Filled.PhotoLibrary, "Gallery"))
-                add(Triple("Tasks", Icons.Filled.TaskAlt, "Tasks"))
-                add(Triple("Teams", Icons.Filled.Groups, "Teams"))
-                add(Triple("FF Tournament", Icons.Filled.LocalFireDepartment, "FF Tournament"))
-                if (role.equals("ADMIN", ignoreCase = true)) add(Triple("Admin", Icons.Filled.Groups, "Admin"))
-                add(Triple("Profile", Icons.Filled.Person, "Profile"))
-            }
-            items.forEach { (label, icon, route) ->
-                NavigationBarItem(
-                    selected = selected == route,
-                    onClick = {
-                        selected = route
-                        if (route == "Explore" || route == "Gallery") refreshArtwork()
-                    },
-                    icon = { if (route == "FF Tournament") Text("🔥FF", fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF783E), fontSize = 12.sp) else androidx.compose.material3.Icon(icon, contentDescription = label) },
-                    label = { Text(label) },
-                    colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                        selectedIconColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF9CCBFF); "Profile" -> ProfileLilac; "Admin" -> Gold; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
-                        selectedTextColor = when (route) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF9CCBFF); "Profile" -> ProfileLilac; "Admin" -> Gold; "FF Tournament" -> Color(0xFFFF783E); else -> HomeCyan },
-                        indicatorColor = when (route) { "Explore" -> ExploreBlue.copy(alpha = 0.16f); "Gallery" -> GalleryAmber.copy(alpha = 0.16f); "Tasks" -> TaskGreen.copy(alpha = 0.16f); "Profile" -> ProfileLilac.copy(alpha = 0.16f); "Admin" -> Gold.copy(alpha = 0.16f); "FF Tournament" -> Color(0xFFFF783E).copy(alpha = 0.16f); else -> HomeCyan.copy(alpha = 0.16f) }
-                    )
-                )
-            }
-        }
+    }
+    }
     pendingDeleteDrawing?.let { drawing ->
         AlertDialog(
             onDismissRequest = { if (!deletingDrawing) pendingDeleteDrawing = null },
