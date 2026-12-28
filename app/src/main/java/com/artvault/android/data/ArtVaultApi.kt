@@ -76,6 +76,13 @@ data class AiResponse(
     val imageBase64: String? = null,
     val mimeType: String? = null
 )
+data class CompanionChatMessage(val role: String, val content: String)
+data class CompanionChatRequest(
+    val botName: String,
+    val message: String,
+    val history: List<CompanionChatMessage> = emptyList()
+)
+data class CompanionChatResponse(val reply: String)
 data class LikeStatus(val count: Int = 0, val liked: Boolean = false)
 data class MembershipStatus(val active: Boolean = false, val plan: String = "YEARLY", val price: Double = 20.0, val startsAt: String? = null, val expiresAt: String? = null)
 data class MembershipSubmission(val transactionId: String)
@@ -191,6 +198,9 @@ interface ArtVaultApi {
 
     @POST("api/ai/generate")
     suspend fun generateAi(@Body request: AiRequest): AiResponse
+
+    @POST("api/companion/chat")
+    suspend fun companionChat(@Body request: CompanionChatRequest): CompanionChatResponse
 
     @GET("api/drawings")
     suspend fun drawings(): List<Drawing>
