@@ -2165,5 +2165,4 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             dismissButton = { TextButton(onClick = { activeDrawing = null }) { Text("CLOSE") } }
         )
     }
-    }
 }
