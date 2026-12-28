@@ -649,6 +649,24 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     var aiText by remember { mutableStateOf("") }
     var aiBusy by remember { mutableStateOf(false) }
     var aiMessage by remember { mutableStateOf("Choose an AI tool to get started.") }
+
+    // Keep the zoomed page reachable: translations are bounded to the visible canvas size.
+    fun setCanvasZoom(requested: Float) {
+        val next = requested.coerceIn(1f, 3f)
+        canvasZoom = next
+        val maxX = canvasSize.width * (next - 1f) / 2f
+        val maxY = canvasSize.height * (next - 1f) / 2f
+        canvasPanX = if (next == 1f) 0f else canvasPanX.coerceIn(-maxX, maxX)
+        canvasPanY = if (next == 1f) 0f else canvasPanY.coerceIn(-maxY, maxY)
+    }
+    fun panCanvas(dx: Float, dy: Float) {
+        if (canvasZoom <= 1f) return
+        val maxX = canvasSize.width * (canvasZoom - 1f) / 2f
+        val maxY = canvasSize.height * (canvasZoom - 1f) / 2f
+        canvasPanX = (canvasPanX + dx).coerceIn(-maxX, maxX)
+        canvasPanY = (canvasPanY + dy).coerceIn(-maxY, maxY)
+    }
+
     val aiScope = rememberCoroutineScope()
     val aiImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -861,19 +879,19 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
         }
         Text("CANVAS ZOOM & NAVIGATION", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { canvasZoom = (canvasZoom - 0.2f).coerceAtLeast(1f); if (canvasZoom == 1f) { canvasPanX = 0f; canvasPanY = 0f } }, modifier = Modifier.weight(1f), enabled = canvasZoom > 1f) { Text("− ZOOM OUT") }
+            OutlinedButton(onClick = { setCanvasZoom(canvasZoom - 0.2f) }, modifier = Modifier.weight(1f), enabled = canvasZoom > 1f) { Text("− ZOOM OUT") }
             Text("${(canvasZoom * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Bold)
-            OutlinedButton(onClick = { canvasZoom = (canvasZoom + 0.2f).coerceAtMost(3f) }, modifier = Modifier.weight(1f), enabled = canvasZoom < 3f) { Text("+ ZOOM IN") }
-            TextButton(onClick = { canvasZoom = 1f; canvasPanX = 0f; canvasPanY = 0f }) { Text("FIT") }
+            OutlinedButton(onClick = { setCanvasZoom(canvasZoom + 0.2f) }, modifier = Modifier.weight(1f), enabled = canvasZoom < 3f) { Text("+ ZOOM IN") }
+            TextButton(onClick = { setCanvasZoom(1f) }) { Text("FIT") }
         }
-        Slider(value = canvasZoom, onValueChange = { canvasZoom = it }, valueRange = 1f..3f)
+        Slider(value = canvasZoom, onValueChange = { setCanvasZoom(it) }, valueRange = 1f..3f)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("PAN", color = Muted, fontSize = 11.sp)
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { canvasPanY -= 48f }, enabled = canvasZoom > 1f) { Text("↑") }
-            OutlinedButton(onClick = { canvasPanX -= 48f }, enabled = canvasZoom > 1f) { Text("←") }
-            OutlinedButton(onClick = { canvasPanX += 48f }, enabled = canvasZoom > 1f) { Text("→") }
-            OutlinedButton(onClick = { canvasPanY += 48f }, enabled = canvasZoom > 1f) { Text("↓") }
+            OutlinedButton(onClick = { panCanvas(0f, -48f) }, enabled = canvasZoom > 1f && canvasPanY > -(canvasSize.height * (canvasZoom - 1f) / 2f)) { Text("↑") }
+            OutlinedButton(onClick = { panCanvas(-48f, 0f) }, enabled = canvasZoom > 1f && canvasPanX > -(canvasSize.width * (canvasZoom - 1f) / 2f)) { Text("←") }
+            OutlinedButton(onClick = { panCanvas(48f, 0f) }, enabled = canvasZoom > 1f && canvasPanX < (canvasSize.width * (canvasZoom - 1f) / 2f)) { Text("→") }
+            OutlinedButton(onClick = { panCanvas(0f, 48f) }, enabled = canvasZoom > 1f && canvasPanY < (canvasSize.height * (canvasZoom - 1f) / 2f)) { Text("↓") }
         }
         Text("Zoom up to 300% for detail work. Use the arrows to move around the enlarged page; FIT resets the view.", color = Muted, fontSize = 11.sp)
         Text("SHEET WORKSPACE", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
