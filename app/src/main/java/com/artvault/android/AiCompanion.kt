@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -118,7 +120,7 @@ internal fun AiCompanionOverlay() {
             shadowElevation = 18.dp
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.border(1.dp, Color(0xFFD8D8DC), CircleShape)) {
-                Text("🤖", fontSize = 29.sp)
+                Image(painter = painterResource(id = R.drawable.artvault_ai_face), contentDescription = "ArtVault AI companion", modifier = Modifier.size(52.dp))
             }
         }
 
@@ -149,7 +151,7 @@ internal fun AiCompanionOverlay() {
                                 .background(Color(0xFF29292F), CircleShape)
                                 .border(1.dp, Color(0xFF77777F), CircleShape),
                             contentAlignment = Alignment.Center
-                        ) { Text("🤖", fontSize = 24.sp) }
+                        ) { Image(painter = painterResource(id = R.drawable.artvault_ai_face), contentDescription = "ArtVault AI companion", modifier = Modifier.size(40.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("YOUR AI COMPANION", color = Color(0xFF929298), fontSize = 9.sp, letterSpacing = 1.5.sp)
