@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artvault.android.data.*
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
 
 @Composable
 internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, onNotice: (String) -> Unit) {
@@ -28,7 +30,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
     var name by remember { mutableStateOf("") }; var description by remember { mutableStateOf("") }
     var inviteId by remember { mutableStateOf("") }; var chat by remember { mutableStateOf("") }
     var opponent by remember { mutableStateOf("") }; var result by remember { mutableStateOf("WIN") }
-    var points by remember { mutableStateOf("0") }; var busy by remember { mutableStateOf(false) }
+    var points by remember { mutableStateOf("0") }; var busy by remember { mutableStateOf(false) }; var creatingTeam by remember { mutableStateOf(false) }
     val selected=teams.firstOrNull { it.id==selectedId }
     val admin=role.equals("ADMIN",true)||isSuperAdmin
     val manager=selected!=null&&(isSuperAdmin||selected.leader.equals(username,true))
@@ -73,20 +75,43 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
             OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth())
             Button(
                 onClick = {
+                    if (creatingTeam) return@Button
                     scope.launch {
+                        creatingTeam = true
                         try {
-                            ApiClient.api.createTeam(TeamRequest(name, description))
-                            name = ""; description = ""
-                            onNotice("Team created. You are the Team Leader.")
+                            val created = ApiClient.api.createTeam(
+                                TeamRequest(name.trim(), description.trim())
+                            )
+                            name = ""
+                            description = ""
+                            selectedId = created.id
+                            onNotice("Team created successfully. You are the Team Leader.")
                             refresh()
+                        } catch (e: HttpException) {
+                            val serverMessage = try {
+                                e.response()?.errorBody()?.string()
+                                    ?.replace(Regex("[\\r\\n\\t]+"), " ")
+                                    ?.take(220)
+                            } catch (_: Exception) { null }
+                            onNotice(
+                                if (serverMessage.isNullOrBlank()) {
+                                    "Team creation failed (HTTP ${e.code()}). Please sign in again and retry."
+                                } else {
+                                    "Team creation failed (HTTP ${e.code()}): $serverMessage"
+                                }
+                            )
+                        } catch (e: IOException) {
+                            onNotice("Team creation could not reach the server. Check your internet connection and retry.")
                         } catch (e: Exception) {
-                            onNotice("Team creation failed. You may already belong to a team.")
+                            onNotice("Team creation failed: ${e.message?.take(180) ?: "Unexpected app error"}.")
+                        } finally {
+                            creatingTeam = false
                         }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = name.isNotBlank()
-            ) { Text("CREATE TEAM") }
+                enabled = name.isNotBlank() && !creatingTeam
+            ) { Text(if (creatingTeam) "CREATING TEAM…" else "CREATE TEAM") }
         }
         if(teams.isNotEmpty()){
             Text(if(admin)"ALL TEAMS" else "YOUR TEAM",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
