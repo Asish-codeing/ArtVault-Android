@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -96,7 +97,7 @@ internal fun AiCompanionOverlay() {
         label = "robot-scale"
     )
 
-    Box(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
+    Box(Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
