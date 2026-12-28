@@ -224,9 +224,6 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ArtVaultApp() {
-    // Keep update detection active for the full app session, not only during session restore.
-    ArtVaultUpdateChecker()
-
     var screen by remember { mutableStateOf("welcome") }
     var username by remember { mutableStateOf("") }
     var accountRole by remember { mutableStateOf("USER") }
@@ -901,16 +898,20 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
         }
         Text(if (expandedSheet) "Large drawing sheet · more room for detailed linework" else "Standard sheet · enlarge it whenever you need more room", color = Muted, fontSize = 11.sp)
         Card(modifier = Modifier.fillMaxWidth().border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(12.dp)), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Canvas(modifier = Modifier.fillMaxWidth().height(if (expandedSheet) 680.dp else 440.dp).background(Color.White).graphicsLayer { scaleX = canvasZoom; scaleY = canvasZoom; translationX = canvasPanX; translationY = canvasPanY }.onSizeChanged { canvasSize = it }.pointerInput(tool, brushColor, brushSize, canvasZoom, canvasPanX, canvasPanY) {
+            Canvas(modifier = Modifier.fillMaxWidth().height(if (expandedSheet) 680.dp else 440.dp).background(Color.White).onSizeChanged { canvasSize = it }.pointerInput(tool, brushColor, brushSize, canvasZoom, canvasPanX, canvasPanY) {
+                // pointerInput is deliberately before graphicsLayer. Convert viewport
+                // touch coordinates back into the unscaled canvas coordinate space.
+                fun toCanvas(position: Offset): Offset {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    return (position - center - Offset(canvasPanX, canvasPanY)) / canvasZoom + center
+                }
                 detectDragGestures(
                     onDragStart = { position ->
-                        // PointerInput coordinates are already mapped into this Canvas' local space
-                        // by Compose, including the graphicsLayer scale and translation.
-                        activePoints = listOf(position)
+                        activePoints = listOf(toCanvas(position))
                     },
                     onDrag = { change, _ ->
                         change.consume()
-                        activePoints = activePoints + change.position
+                        activePoints = activePoints + toCanvas(change.position)
                     },
                     onDragEnd = {
                         if (activePoints.isNotEmpty()) {
@@ -928,6 +929,11 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                     },
                     onDragCancel = { activePoints = emptyList() }
                 )
+            }.graphicsLayer {
+                scaleX = canvasZoom
+                scaleY = canvasZoom
+                translationX = canvasPanX
+                translationY = canvasPanY
             }) {
                 if (showGrid) {
                     val step = 32.dp.toPx()
