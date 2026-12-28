@@ -65,8 +65,9 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                     }
                 }
             }
-        if(teams.isEmpty()){
+        if(teams.isEmpty() || admin){
             Text("CREATE YOUR TEAM",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+            if (admin && teams.isNotEmpty()) Text("Admin view lists every team. You can still create a team if your account is not already a member or leader.", color=Color(0xFFA8A4AE),fontSize=11.sp)
             OutlinedTextField(name,{name=it},label={Text("Team name")},modifier=Modifier.fillMaxWidth())
             OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth())
             Button(
@@ -126,7 +127,12 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                     if(isSuperAdmin)OutlinedButton(onClick={scope.launch{try{ApiClient.api.deleteTeam(selected.id);selectedId=null;refresh();onNotice("Team deleted.")}catch(e:Exception){onNotice("Team deletion failed.")}}},modifier=Modifier.fillMaxWidth()){Text("DELETE TEAM")}
                 }
             }
-            Text("PRIVATE TEAM CHAT",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=Alignment.CenterVertically) {
+                Text("PRIVATE TEAM CHAT",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+                TextButton(onClick={scope.launch{try{messages=ApiClient.api.teamMessages(selected.id)}catch(e:Exception){onNotice("Team chat could not be refreshed.")}}}) { Text("OPEN / REFRESH") }
+            }
+            Text("This chat is automatically available for each team.", color=Color(0xFFA8A4AE), fontSize=11.sp)
+            if (messages.isEmpty()) Text("No messages yet. Start the conversation below if you are a team member.", color=Color(0xFFA8A4AE), fontSize=12.sp)
             messages.takeLast(25).forEach{Text("${it.sender}: ${it.body}",color=Color.White,fontSize=12.sp)}
             val canSendTeamMessage = isSuperAdmin ||
                 selected.leader.equals(username, true) ||
