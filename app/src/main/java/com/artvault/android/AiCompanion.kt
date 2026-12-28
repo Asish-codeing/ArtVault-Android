@@ -66,6 +66,13 @@ import java.io.IOException
 
 private data class CompanionLine(val role: String, val content: String)
 
+private fun companionErrorMessage(code: Int): String = when (code) {
+    401 -> "Please sign in again to chat with your companion."
+    429, 503 -> "I’m a little busy right now. Please try again in a minute. 🤖"
+    502, 504 -> "I couldn’t reach the AI service just now. Please try again shortly."
+    else -> "Something went wrong while I was replying (HTTP $code). Please try again."
+}
+
 @Composable
 internal fun AiCompanionOverlay() {
     val context = LocalContext.current
@@ -254,8 +261,7 @@ internal fun AiCompanionOverlay() {
                                             val detail = error.response()?.errorBody()?.string()?.take(180)
                                             messages = messages + CompanionLine(
                                                 "assistant",
-                                                detail?.takeIf { it.isNotBlank() }
-                                                    ?: "I couldn't reach the AI service (HTTP ${error.code()}). Please try again."
+                                                companionErrorMessage(error.code())
                                             )
                                         } catch (_: IOException) {
                                             messages = messages + CompanionLine("assistant", "Connection issue. Please check your internet and try again.")
@@ -291,8 +297,7 @@ internal fun AiCompanionOverlay() {
                                         val detail = error.response()?.errorBody()?.string()?.take(180)
                                         messages = messages + CompanionLine(
                                             "assistant",
-                                            detail?.takeIf { it.isNotBlank() }
-                                                ?: "I couldn't reach the AI service (HTTP ${error.code()}). Please try again."
+                                            companionErrorMessage(error.code())
                                         )
                                     } catch (_: IOException) {
                                         messages = messages + CompanionLine("assistant", "Connection issue. Please check your internet and try again.")
