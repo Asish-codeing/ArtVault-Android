@@ -77,6 +77,11 @@ data class AiResponse(
     val mimeType: String? = null
 )
 data class LikeStatus(val count: Int = 0, val liked: Boolean = false)
+data class MembershipStatus(val active: Boolean = false, val plan: String = "YEARLY", val price: Double = 20.0, val startsAt: String? = null, val expiresAt: String? = null)
+data class MembershipSubmission(val transactionId: String)
+data class MembershipRequestResult(val id: Long, val status: String, val plan: String, val amount: Double, val submittedAt: String? = null)
+data class MembershipPaymentRequestItem(val id: Long, val userId: Long, val username: String, val plan: String, val amount: Double, val transactionId: String, val status: String, val submittedAt: String? = null, val reviewedAt: String? = null, val reviewedByUserId: Long? = null)
+
 
 data class Drawing(
     val id: Long,
@@ -163,6 +168,22 @@ interface ArtVaultApi {
 
     @GET("api/auth/me")
     suspend fun currentUser(): AuthResponse
+
+
+    @GET("api/membership/me")
+    suspend fun membershipStatus(): MembershipStatus
+
+    @POST("api/membership/request")
+    suspend fun submitMembershipRequest(@Body request: MembershipSubmission): MembershipRequestResult
+
+    @GET("api/membership/admin/requests")
+    suspend fun membershipPaymentRequests(): List<MembershipPaymentRequestItem>
+
+    @POST("api/membership/admin/{id}/approve")
+    suspend fun approveMembershipRequest(@Path("id") id: Long): MembershipPaymentRequestItem
+
+    @POST("api/membership/admin/{id}/reject")
+    suspend fun rejectMembershipRequest(@Path("id") id: Long): MembershipPaymentRequestItem
 
     // Registration is not created here; the account is created only after admin payment approval.
     @POST("api/payments/request")
