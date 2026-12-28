@@ -9,6 +9,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -152,11 +153,13 @@ internal fun ArtVaultUpdateChecker() {
             checkFailed = false
             message = if (needsUpdate) "" else "ArtVault is already up to date."
             showDialog = needsUpdate
-        } catch (error: Exception) {
+        } catch (_: Exception) {
+            // Update checks are best-effort: an offline or sleeping server must
+            // never block the user from opening ArtVault.
             update = null
-            checkFailed = true
-            message = error.message ?: "Could not contact the update server. Check your internet connection."
-            showDialog = true
+            checkFailed = false
+            message = ""
+            showDialog = false
         }
     }
 
@@ -164,14 +167,14 @@ internal fun ArtVaultUpdateChecker() {
 
     if (showDialog) {
         AlertDialog(
-            onDismissRequest = { },
-            title = { Text(if (checkFailed) "UPDATE CHECK FAILED" else "APP UPDATE REQUIRED") },
+            onDismissRequest = { if (!downloading) showDialog = false },
+            title = { Text(if (checkFailed) "UPDATE CHECK FAILED" else "ARTVAULT UPDATE AVAILABLE") },
             text = {
                 Column {
                     if (checkFailed) {
                         Text(message)
                     } else {
-                        Text("A newer ArtVault version (${update!!.versionName}) is required. Download the latest official version to continue using ArtVault.")
+                        Text("ArtVault ${update!!.versionName} is ready. Update now to get the latest features and improvements.")
                         if (message.isNotBlank()) Text(message)
                     }
                     if (downloading) CircularProgressIndicator()
@@ -212,7 +215,14 @@ internal fun ArtVaultUpdateChecker() {
                                 downloading = false
                             }
                         }
-                    }) { Text(if (downloading) "DOWNLOADING…" else "DOWNLOAD & INSTALL") }
+                    }) { Text(if (downloading) "DOWNLOADING…" else "UPDATE NOW") }
+                }
+            },
+            dismissButton = {
+                if (!checkFailed) {
+                    TextButton(enabled = !downloading, onClick = { showDialog = false }) {
+                        Text("LATER")
+                    }
                 }
             },
         )
