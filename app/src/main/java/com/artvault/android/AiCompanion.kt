@@ -96,23 +96,24 @@ internal fun AiCompanionOverlay() {
         label = "robot-scale"
     )
 
-    Surface(
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .padding(end = 18.dp, bottom = 22.dp)
-            .scale(robotScale)
-            .size(62.dp)
-            .clickable { isOpen = true },
-        shape = CircleShape,
-        color = Color(0xFF29292F),
-        shadowElevation = 18.dp
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.border(1.dp, Color(0xFFD8D8DC), CircleShape)) {
-            Text("🤖", fontSize = 29.sp)
+    Box(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 18.dp, bottom = 22.dp)
+                .scale(robotScale)
+                .size(62.dp)
+                .clickable { isOpen = true },
+            shape = CircleShape,
+            color = Color(0xFF29292F),
+            shadowElevation = 18.dp
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.border(1.dp, Color(0xFFD8D8DC), CircleShape)) {
+                Text("🤖", fontSize = 29.sp)
+            }
         }
-    }
 
-    if (isOpen) {
+        if (isOpen) {
         Dialog(
             onDismissRequest = { if (!sending) isOpen = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -316,6 +317,7 @@ internal fun AiCompanionOverlay() {
                     }
                 }
             }
+        }
         }
     }
 }
