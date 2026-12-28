@@ -128,8 +128,15 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
             }
             Text("PRIVATE TEAM CHAT",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
             messages.takeLast(25).forEach{Text("${it.sender}: ${it.body}",color=Color.White,fontSize=12.sp)}
-            OutlinedTextField(chat,{chat=it},label={Text("Message")},modifier=Modifier.fillMaxWidth())
-            Button(onClick={scope.launch{try{ApiClient.api.sendTeamMessage(selected.id,TeamMessageRequest(chat));chat="";messages=ApiClient.api.teamMessages(selected.id)}catch(e:Exception){onNotice("Message could not be sent.")}}},enabled=chat.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("SEND")}
+            val canSendTeamMessage = isSuperAdmin ||
+                selected.leader.equals(username, true) ||
+                selected.members.any { it.username.equals(username, true) }
+            if (canSendTeamMessage) {
+                OutlinedTextField(chat,{chat=it},label={Text("Message")},modifier=Modifier.fillMaxWidth())
+                Button(onClick={scope.launch{try{ApiClient.api.sendTeamMessage(selected.id,TeamMessageRequest(chat));chat="";messages=ApiClient.api.teamMessages(selected.id)}catch(e:Exception){onNotice("Message could not be sent.")}}},enabled=chat.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("SEND")}
+            } else {
+                Text("ADMIN READ-ONLY · You can review this team chat but cannot send messages.",color=Color(0xFFA8A4AE),fontSize=11.sp)
+            }
             Text("MATCH HISTORY",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
             matches.forEach{Text("${it.result} vs ${it.opponent} · ${it.points} pts",color=Color.White,fontSize=12.sp)}
             if(manager){
