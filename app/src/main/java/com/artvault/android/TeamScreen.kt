@@ -33,7 +33,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
     var points by remember { mutableStateOf("0") }; var busy by remember { mutableStateOf(false) }; var creatingTeam by remember { mutableStateOf(false) }
     val selected=teams.firstOrNull { it.id==selectedId }
     val admin=role.equals("ADMIN",true)||isSuperAdmin
-    val manager=selected!=null&&(isSuperAdmin||selected.leader.equals(username,true))
+    val manager=selected!=null&&(admin||selected.leader.equals(username,true))
 
     fun refresh() { scope.launch {
         busy=true
@@ -42,7 +42,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
             if(selectedId==null||teams.none{it.id==selectedId}) selectedId=teams.firstOrNull()?.id
             val id=selectedId ?: teams.firstOrNull()?.id
             val activeTeam=teams.firstOrNull{it.id==id}
-            if(id!=null && (isSuperAdmin || activeTeam?.leader.equals(username,true))) eligibleUsers=ApiClient.api.eligibleTeamUsers(id)
+            if(id!=null && (admin || activeTeam?.leader.equals(username,true))) eligibleUsers=ApiClient.api.eligibleTeamUsers(id)
             else eligibleUsers=emptyList()
             if(id!=null){messages=try{ApiClient.api.teamMessages(id)}catch(e:Exception){emptyList()};matches=ApiClient.api.teamMatches(id);logs=ApiClient.api.teamActivity(id)}
             else {messages=emptyList();matches=emptyList();logs=emptyList()}
@@ -68,9 +68,9 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                     }
                 }
             }
-        if(teams.isEmpty() || admin){
+        if(teams.isEmpty() && role.equals("TEAM_LEADER",true)){
             Text("CREATE YOUR TEAM",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
-            if (admin && teams.isNotEmpty()) Text("Admin view lists every team. You can still create a team if your account is not already a member or leader.", color=Color(0xFFA8A4AE),fontSize=11.sp)
+            Text("Your Admin-assigned Team Leader role lets you create one team.", color=Color(0xFFA8A4AE),fontSize=11.sp)
             OutlinedTextField(name,{name=it},label={Text("Team name")},modifier=Modifier.fillMaxWidth())
             OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth())
             Button(
@@ -150,16 +150,31 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                         }
                     }
                     if(!manager&&!admin)OutlinedButton(onClick={scope.launch{try{ApiClient.api.leaveTeam(selected.id);selectedId=null;refresh();onNotice("You left the team.")}catch(e:Exception){onNotice("Could not leave team.")}}},modifier=Modifier.fillMaxWidth()){Text("LEAVE TEAM")}
-                    if(isSuperAdmin)OutlinedButton(onClick={scope.launch{try{ApiClient.api.deleteTeam(selected.id);selectedId=null;refresh();onNotice("Team deleted.")}catch(e:Exception){onNotice("Team deletion failed.")}}},modifier=Modifier.fillMaxWidth()){Text("DELETE TEAM")}
+                    if(admin)OutlinedButton(onClick={scope.launch{try{ApiClient.api.deleteTeam(selected.id);selectedId=null;refresh();onNotice("Team deleted.")}catch(e:Exception){onNotice("Team deletion failed.")}}},modifier=Modifier.fillMaxWidth()){Text("DELETE TEAM")}
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=Alignment.CenterVertically) {
-                Text("PRIVATE TEAM CHAT",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+                Text("TEAM CHAT",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold,fontSize=17.sp)
                 TextButton(onClick={scope.launch{try{messages=ApiClient.api.teamMessages(selected.id)}catch(e:Exception){onNotice("Team chat could not be refreshed.")}}}) { Text("OPEN / REFRESH") }
             }
-            Text("This chat is automatically available for each team.", color=Color(0xFFA8A4AE), fontSize=11.sp)
+            Text("${selected.name} · Private group conversation", color=Color(0xFFA8A4AE), fontSize=11.sp)
             if (messages.isEmpty()) Text("No messages yet. Start the conversation below if you are a team member.", color=Color(0xFFA8A4AE), fontSize=12.sp)
-            messages.takeLast(25).forEach{Text("${it.sender}: ${it.body}",color=Color.White,fontSize=12.sp)}
+            messages.takeLast(40).forEach{ message ->
+                val mine=message.sender.equals(username,true)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start) {
+                    Card(
+                        modifier=Modifier.widthIn(max=300.dp).padding(vertical=3.dp),
+                        shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(mine)16.dp else 4.dp,bottomEnd=if(mine)4.dp else 16.dp),
+                        colors=CardDefaults.cardColors(containerColor=if(mine)Color(0xFF332644) else Color(0xFF242329))
+                    ) {
+                        Column(Modifier.padding(horizontal=12.dp,vertical=8.dp)) {
+                            if(!mine) Text(message.sender,color=Color(0xFFD1B8F4),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                            Text(message.body,color=Color.White,fontSize=13.sp)
+                            Text(message.createdAt?.replace("T"," ")?.take(16) ?: "",color=Color(0xFFAAA5B0),fontSize=9.sp,modifier=Modifier.align(Alignment.End))
+                        }
+                    }
+                }
+            }
             val canSendTeamMessage = isSuperAdmin ||
                 selected.leader.equals(username, true) ||
                 selected.members.any { it.username.equals(username, true) }
