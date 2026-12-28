@@ -253,14 +253,33 @@ private fun ArtVaultApp() {
     }
 
     if (restoringSession) {
+        val introMotion = rememberInfiniteTransition(label = "artvault-intro-motion")
+        val introPulse by introMotion.animateFloat(
+            initialValue = 0.92f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(animation = tween(1500), repeatMode = RepeatMode.Reverse),
+            label = "intro-logo-pulse"
+        )
         Box(
             modifier = Modifier.fillMaxSize().background(Ink),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = Violet)
+                Text(
+                    "✦",
+                    color = Gold,
+                    fontSize = 54.sp,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = introPulse
+                        scaleY = introPulse
+                        shadowElevation = 24.dp.toPx()
+                    }
+                )
+                Text("ART VAULT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+                Spacer(Modifier.height(18.dp))
+                CircularProgressIndicator(color = Violet, strokeWidth = 2.dp)
                 Spacer(Modifier.height(12.dp))
-                Text("RESTORING YOUR ARTVAULT SESSION…", color = Muted, fontSize = 12.sp)
+                Text("PREPARING YOUR CREATIVE WORLD", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
             }
         }
     } else Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
