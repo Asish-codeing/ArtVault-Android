@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.artvault.android.data.ApiClient
 import com.artvault.android.data.CompanionChatMessage
 import com.artvault.android.data.CompanionChatRequest
 import kotlinx.coroutines.launch
