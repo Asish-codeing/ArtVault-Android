@@ -2057,6 +2057,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             }
         }
     }
+        AiCompanionOverlay()
     }
     pendingDeleteDrawing?.let { drawing ->
         AlertDialog(
