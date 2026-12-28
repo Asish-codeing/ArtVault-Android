@@ -122,6 +122,9 @@ import com.artvault.android.data.PaymentRequestItem
 import com.artvault.android.data.AdminUser
 import com.artvault.android.data.UserRoleUpdateRequest
 import com.artvault.android.data.LikeStatus
+import com.artvault.android.data.MembershipStatus
+import com.artvault.android.data.MembershipSubmission
+import com.artvault.android.data.MembershipPaymentRequestItem
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MultipartBody
@@ -1349,6 +1352,10 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     var newComment by remember { mutableStateOf("") }
     var commentBusy by remember { mutableStateOf(false) }
     var paymentRequests by remember { mutableStateOf<List<PaymentRequestItem>>(emptyList()) }
+    var membershipStatus by remember { mutableStateOf(MembershipStatus()) }
+    var membershipRequests by remember { mutableStateOf<List<MembershipPaymentRequestItem>>(emptyList()) }
+    var membershipTransactionId by remember { mutableStateOf("") }
+    var membershipBusy by remember { mutableStateOf(false) }
     var adminUsers by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
     var isSuperAdmin by remember { mutableStateOf(false) }
     var pendingDeleteMember by remember { mutableStateOf<AdminUser?>(null) }
@@ -1413,6 +1420,19 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             catch (e: Exception) { notice = "Admin requests could not be loaded. Please check the admin session." }
         }
     }
+
+    fun refreshMembership() {
+        scope.launch {
+            try {
+                membershipStatus = ApiClient.api.membershipStatus()
+                if (role.equals("ADMIN", ignoreCase = true)) {
+                    membershipRequests = ApiClient.api.membershipPaymentRequests()
+                }
+            } catch (_: Exception) {
+                notice = "Premium membership details could not be loaded. Check your sign-in session."
+            }
+        }
+    }
     fun refreshAdminUsers() {
         if (!role.equals("ADMIN", ignoreCase = true)) return
         scope.launch {
@@ -1431,7 +1451,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             awardChallenge("explore-community")
         }
     }
-    LaunchedEffect(role) { refreshPaymentRequests(); refreshAdminUsers() }
+    LaunchedEffect(role) { refreshPaymentRequests(); refreshAdminUsers(); refreshMembership() }
 
     if (pendingDeleteMember != null) {
         val member = pendingDeleteMember!!
@@ -1691,6 +1711,41 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     Spacer(Modifier.height(8.dp))
                     Text("Username: $username", color = Muted)
                     Text("Account role: $role", color = Muted)
+                    Spacer(Modifier.height(16.dp))
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("ARTVAULT PREMIUM", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text("₹20 / year", color = Violet, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text(if (membershipStatus.active) "ACTIVE · Expires ${membershipStatus.expiresAt ?: "date unavailable"}" else "NOT ACTIVE · Payment verification required", color = if (membershipStatus.active) Color(0xFF9DDBB0) else Muted, fontSize = 12.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Includes Manga Studio, Artist Profile, Creator Cloud and Team Tools. Team Leader status is separate.", color = Muted, fontSize = 12.sp)
+                            if (!membershipStatus.active) {
+                                Spacer(Modifier.height(12.dp))
+                                Text("After paying through the official ArtVault payment channel, enter your transaction reference for manual admin verification.", color = Muted, fontSize = 12.sp)
+                                OutlinedTextField(value = membershipTransactionId, onValueChange = { membershipTransactionId = it }, label = { Text("UPI transaction / reference ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Spacer(Modifier.height(8.dp))
+                                Button(enabled = !membershipBusy && membershipTransactionId.trim().length >= 5, onClick = {
+                                    membershipBusy = true
+                                    scope.launch {
+                                        try {
+                                            val result = ApiClient.api.submitMembershipRequest(MembershipSubmission(membershipTransactionId.trim()))
+                                            notice = "Premium request submitted: ${result.status}. It will activate after admin verification."
+                                            membershipTransactionId = ""
+                                            refreshMembership()
+                                        } catch (e: HttpException) {
+                                            notice = e.response()?.errorBody()?.string()?.take(180) ?: "Membership request failed (HTTP ${e.code()})."
+                                        } catch (_: Exception) {
+                                            notice = "Membership request could not be submitted. Check your connection."
+                                        } finally { membershipBusy = false }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                                    Text(if (membershipBusy) "SUBMITTING..." else "REQUEST PREMIUM")
+                                }
+                            }
+                            TextButton(onClick = { refreshMembership() }) { Text("REFRESH MEMBERSHIP STATUS") }
+                        }
+                    }
                     Spacer(Modifier.height(18.dp))
                     OutlinedButton(
                         onClick = {
@@ -1737,6 +1792,37 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                 }
                             }
                         }
+                        Spacer(Modifier.height(20.dp))
+                        Text("PREMIUM PAYMENT REVIEWS", color = Gold, fontWeight = FontWeight.Bold)
+                        membershipRequests.sortedByDescending { it.submittedAt ?: "" }.forEach { request ->
+                            Card(Modifier.fillMaxWidth().padding(vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(request.username, fontWeight = FontWeight.Bold)
+                                    Text("₹${request.amount} · ${request.plan} · ${request.status}", color = Muted, fontSize = 12.sp)
+                                    Text("Reference: ${request.transactionId}", color = Gold, fontSize = 12.sp)
+                                    if (request.status.equals("PENDING", true)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(onClick = {
+                                                scope.launch {
+                                                    try {
+                                                        ApiClient.api.approveMembershipRequest(request.id)
+                                                        notice = "Premium activated for ${request.username}."
+                                                        refreshMembership()
+                                                    } catch (_: Exception) { notice = "Approval failed. Verify the payment before approving." }
+                                                }
+                                            }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("APPROVE") }
+                                            OutlinedButton(onClick = {
+                                                scope.launch {
+                                                    try { ApiClient.api.rejectMembershipRequest(request.id); refreshMembership(); notice = "Membership request rejected." }
+                                                    catch (_: Exception) { notice = "Could not reject membership request." }
+                                                }
+                                            }) { Text("REJECT") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        TextButton(onClick = { refreshMembership() }) { Text("REFRESH PREMIUM REQUESTS") }
                         Spacer(Modifier.height(20.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
