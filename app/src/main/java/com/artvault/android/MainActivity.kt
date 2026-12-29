@@ -137,17 +137,17 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 import java.io.IOException
 
-private val Ink = Color(0xFF070709)
-private val Panel = Color(0xFF151519)
-private val Violet = Color(0xFF9B7BCE)
-private val Gold = Color(0xFFF0EDF5)
-private val HomeCyan = Color(0xFFD8D4DF)
-private val ExploreBlue = Color(0xFFBDB7C8)
-private val GalleryAmber = Color(0xFFA9A2B4)
-private val TaskGreen = Color(0xFFC4BECF)
-private val StudioPink = Color(0xFFB9A1E0)
-private val ProfileLilac = Color(0xFFD0C2E8)
-private val Muted = Color(0xFFA8A4AE)
+private val Ink = Color(0xFF08080C)
+private val Panel = Color(0xFF14141E)
+private val Violet = Color(0xFF00F0FF)
+private val Gold = Color(0xFFF4F4F5)
+private val HomeCyan = Color(0xFF00F0FF)
+private val ExploreBlue = Color(0xFFB8C0CC)
+private val GalleryAmber = Color(0xFFFF5E3A)
+private val TaskGreen = Color(0xFF00F0FF)
+private val StudioPink = Color(0xFF00F0FF)
+private val ProfileLilac = Color(0xFFF4F4F5)
+private val Muted = Color(0xFF9999A2)
 
 private data class MangaStroke(
     val points: List<Offset>,
@@ -364,9 +364,9 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0x664C3A70),
-                        Color(0x353B3150),
-                        Color(0x162A2438),
+                        Color(0x55304A50),
+                        Color(0x35313A42),
+                        Color(0x16232C32),
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),
@@ -377,7 +377,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x244B3A70), Color(0x18372B50), Color.Transparent),
+                    colors = listOf(Color(0x24405A60), Color(0x18303D42), Color.Transparent),
                     center = Offset(cx - radius * 0.18f, cy - radius * 0.22f),
                     radius = radius * 0.62f
                 ),
@@ -387,7 +387,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             // Offset shadow and highlight layers create a deeper, rolling smoke volume.
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x28433260), Color(0x12251D35), Color.Transparent),
+                    colors = listOf(Color(0x28414B50), Color(0x12242D32), Color.Transparent),
                     center = Offset(cx + radius * 0.16f, cy + radius * 0.18f),
                     radius = radius * 0.78f
                 ),
@@ -396,7 +396,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x1E8064B8), Color.Transparent),
+                    colors = listOf(Color(0x1E00F0FF), Color.Transparent),
                     center = Offset(cx - radius * 0.28f, cy - radius * 0.30f),
                     radius = radius * 0.30f
                 ),
@@ -441,7 +441,7 @@ private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () ->
             scaleY = logoPulse
             shadowElevation = 18.dp.toPx()
         })
-        Text("ART VAULT", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, color = Color(0xFFE4D9F5))
+        Text("ART VAULT", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, color = Color(0xFFF4F4F5))
         Text("YOUR ART. YOUR WORLD.", color = Gold, fontSize = 12.sp, letterSpacing = 2.sp)
         Spacer(Modifier.height(28.dp))
         Card(modifier = Modifier.shadow(24.dp, RoundedCornerShape(28.dp)).border(1.dp, Violet.copy(alpha = 0.38f), RoundedCornerShape(28.dp)), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
