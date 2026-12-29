@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -104,7 +105,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
             val scaleY = height / 520f
             strokes.forEach { stroke ->
                 val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-                    color = if (stroke.eraser) android.graphics.Color.WHITE else stroke.color.copy(alpha = opacity).value.toLong().let { stroke.color.toArgb() }
+                    color = if (stroke.eraser) android.graphics.Color.WHITE else stroke.color.toArgb()
                     style = NativePaint.Style.STROKE
                     strokeWidth = stroke.width * scaleX
                     strokeCap = NativePaint.Cap.ROUND
