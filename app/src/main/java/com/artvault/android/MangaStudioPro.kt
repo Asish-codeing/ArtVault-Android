@@ -92,6 +92,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var tool by remember { mutableStateOf("G-PEN") }
     var brushSize by remember { mutableStateOf(3.2f) }
+    var brushColor by remember { mutableStateOf(Color(0xFF111111)) }
     var zoom by remember { mutableStateOf(1f) }
     var panX by remember { mutableStateOf(0f) }
     var panY by remember { mutableStateOf(0f) }
@@ -261,6 +262,17 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                 }
                 Text("Brush size · ${brushSize.toInt()} px · pressure + smoothing", color = muted, fontSize = 11.sp)
                 Slider(value = brushSize, onValueChange = { brushSize = it }, valueRange = 1f..18f)
+                Text("BRUSH COLOUR", color = muted, fontSize = 10.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("INK" to Color(0xFF111111), "CYAN" to Color(0xFF00AFC0), "RED" to Color(0xFFE53935), "BLUE" to Color(0xFF3157C8), "GREY" to Color(0xFF8A8A8A)).forEach { (label, swatch) ->
+                        Button(
+                            onClick = { brushColor = swatch },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 7.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = if (brushColor == swatch) accent else swatch)
+                        ) { Text(label, color = if (brushColor == swatch) Color(0xFF08080C) else Color.White, fontSize = 8.sp) }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedButton(onClick = { if (strokes.isNotEmpty()) { redo = redo + strokes.last(); strokes = strokes.dropLast(1) } }, modifier = Modifier.weight(1f), enabled = strokes.isNotEmpty()) { Text("UNDO") }
                     OutlinedButton(onClick = { if (redo.isNotEmpty()) { strokes = strokes + redo.last(); redo = redo.dropLast(1) } }, modifier = Modifier.weight(1f), enabled = redo.isNotEmpty()) { Text("REDO") }
@@ -376,7 +388,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                             onDragEnd = {
                                 if (currentPoints.isNotEmpty()) {
                                     val eraser = tool == "ERASER"
-                                    val color = if (activeLayer == 2) Color(0xFF8A8A8A) else ink
+                                    val color = brushColor
                                     val width = if (eraser) brushSize * 3f else brushSize
                                     strokes = strokes + StudioStroke(currentPoints, color, width, activeLayer, currentClip, eraser, currentPressures)
                                     redo = emptyList()
@@ -392,7 +404,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                 pagePanels.forEach { p ->
                     drawRect(Color(0xFF202024), Offset(p.left, p.top), androidx.compose.ui.geometry.Size(p.width, p.height), style = Stroke(width = 3.dp.toPx()))
                 }
-                (strokes + if (currentPoints.isNotEmpty()) listOf(StudioStroke(currentPoints, ink, if (tool == "ERASER") brushSize * 3f else brushSize, activeLayer, currentClip, tool == "ERASER", currentPressures)) else emptyList())
+                (strokes + if (currentPoints.isNotEmpty()) listOf(StudioStroke(currentPoints, brushColor, if (tool == "ERASER") brushSize * 3f else brushSize, activeLayer, currentClip, tool == "ERASER", currentPressures)) else emptyList())
                     .filter { it.layerId in visibleLayerIds || it.layerId == activeLayer }
                     .forEach { stroke ->
                         val layerOpacity = layers.firstOrNull { it.id == stroke.layerId }?.opacity ?: 1f
