@@ -77,10 +77,10 @@ private fun smoothStrokePoints(points: List<Offset>): List<Offset> {
 @Composable
 internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
     val context = LocalContext.current
-    val ink = Color(0xFF151519)
-    val panel = Color(0xFF1B1B20)
-    val violet = Color(0xFF8B5CF6)
-    val muted = Color(0xFF9A9AA3)
+    val ink = Color(0xFF08080C)
+    val panel = Color(0xFF14141E)
+    val accent = Color(0xFF00F0FF)
+    val muted = Color(0xFF9999A2)
     var layers by remember { mutableStateOf(listOf(StudioLayer(1, "Ink"), StudioLayer(2, "Rough Sketch"))) }
     var activeLayer by remember { mutableStateOf(1) }
     var nextLayerId by remember { mutableStateOf(3) }
@@ -248,14 +248,14 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("MANGA STUDIO / PRO WORKSPACE", color = violet, fontSize = 14.sp)
+        Text("MANGA STUDIO / PRO WORKSPACE", color = accent, fontSize = 14.sp)
         Text("A focused drawing desk. Your existing page navigation is retained with bounded 300% zoom.", color = muted, fontSize = 12.sp)
         Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("TOOLS", color = Color.White, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("G-PEN", "PENCIL", "BRUSH", "ERASER").forEach { name ->
-                        if (tool == name) Button(onClick = { tool = name }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = violet)) { Text(name, fontSize = 9.sp) }
+                        if (tool == name) Button(onClick = { tool = name }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = accent)) { Text(name, fontSize = 9.sp) }
                         else OutlinedButton(onClick = { tool = name }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)) { Text(name, fontSize = 9.sp) }
                     }
                 }
@@ -275,7 +275,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("ONE", "STACK", "GRID", "HERO").forEachIndexed { index, label ->
                         val selected = layout == index
-                        if (selected) Button(onClick = { layout = index }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp), colors = ButtonDefaults.buttonColors(containerColor = violet)) { Text(label, fontSize = 9.sp) }
+                        if (selected) Button(onClick = { layout = index }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp), colors = ButtonDefaults.buttonColors(containerColor = accent)) { Text(label, fontSize = 9.sp) }
                         else OutlinedButton(onClick = { layout = index; customPanels = emptyList() }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp)) { Text(label, fontSize = 9.sp) }
                     }
                 }
@@ -295,7 +295,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                 }
                 layers.forEachIndexed { index, layer ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Button(onClick = { activeLayer = layer.id }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (activeLayer == layer.id) violet else Color(0xFF303038))) {
+                        Button(onClick = { activeLayer = layer.id }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (activeLayer == layer.id) accent else Color(0xFF303038))) {
                             Text("${if (layer.locked) "LOCKED · " else ""}${layer.name}", fontSize = 10.sp)
                         }
                         OutlinedButton(onClick = { layers = layers.map { if (it.id == layer.id) it.copy(visible = !it.visible) else it } }) { Text(if (layer.visible) "HIDE" else "SHOW", fontSize = 8.sp) }
@@ -313,7 +313,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                                 unfocusedContainerColor = Color(0xFF292930),
                                 focusedTextColor = Color.White,
                                 unfocusedTextColor = Color.White,
-                                focusedLabelColor = violet,
+                                focusedLabelColor = accent,
                                 unfocusedLabelColor = muted
                             )
                         )
@@ -344,7 +344,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
         }
 
         Card(
-            modifier = Modifier.fillMaxWidth().border(1.dp, violet.copy(alpha = .5f), RoundedCornerShape(14.dp)),
+            modifier = Modifier.fillMaxWidth().border(1.dp, accent.copy(alpha = .5f), RoundedCornerShape(14.dp)),
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(14.dp)
         ) {
@@ -415,7 +415,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                     }
             }
         }
-        Button(onClick = { savePage() }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = violet)) {
+        Button(onClick = { savePage() }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = accent)) {
             Text("SAVE PAGE TO GALLERY")
         }
         Text(status, color = muted, fontSize = 11.sp)
