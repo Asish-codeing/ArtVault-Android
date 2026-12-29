@@ -27,7 +27,7 @@ private val ProPanel = Color(0xFF141417)
 private val ProCard = Color(0xFF1B1B1F)
 private val ProMuted = Color(0xFF9999A2)
 private val ProText = Color(0xFFF4F4F5)
-private val ProPurple = Color(0xFF00F0FF)
+private val ProCyan = Color(0xFF00F0FF)
 
 @Composable
 internal fun TeamChatPro(
@@ -61,7 +61,7 @@ internal fun TeamChatPro(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("TEAM CHAT / STUDIO", color = ProPurple, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
+                Text("TEAM CHAT / STUDIO", color = ProCyan, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
                 Text(team.name, color = ProText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("Private creative workspace", color = ProMuted, fontSize = 11.sp)
             }
@@ -83,10 +83,10 @@ internal fun TeamChatPro(
         Row(Modifier.fillMaxWidth().clickable { expandedMembers = !expandedMembers }.padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween) {
             Text("TEAM MEMBERS · " + (team.members.size + 1), color = ProMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text(if (expandedMembers) "HIDE ⌃" else "VIEW ⌄", color = ProPurple, fontSize = 10.sp)
+            Text(if (expandedMembers) "HIDE ⌃" else "VIEW ⌄", color = ProCyan, fontSize = 10.sp)
         }
         if (expandedMembers) {
-            Text("★  " + team.leader + "  ·  TEAM LEADER", color = ProPurple, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+            Text("★  " + team.leader + "  ·  TEAM LEADER", color = ProCyan, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
             team.members.forEach { Text("●  " + it.username + "  ·  MEMBER", color = ProMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp)) }
             Spacer(Modifier.height(7.dp))
         }
@@ -99,7 +99,7 @@ internal fun TeamChatPro(
         }
         if (messages.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(25.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("✦", color = ProPurple, fontSize = 28.sp)
+                Text("✦", color = ProCyan, fontSize = 28.sp)
                 Text("A fresh page starts here", color = ProText, fontWeight = FontWeight.SemiBold)
                 Text("Share an idea or WIP with your team.", color = ProMuted, fontSize = 11.sp)
             }
@@ -111,7 +111,7 @@ internal fun TeamChatPro(
                         shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(11.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(message.sender, color = if (message.sender.equals(username, true)) ProPurple else ProText,
+                                Text(message.sender, color = if (message.sender.equals(username, true)) ProCyan else ProText,
                                     fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.weight(1f))
                                 Text(message.createdAt?.replace("T", " ")?.take(16) ?: "", color = ProMuted, fontSize = 9.sp)
@@ -135,7 +135,7 @@ internal fun TeamChatPro(
                                     }
                                 }
                                 Spacer(Modifier.weight(1f))
-                                Text("THREAD ↗", color = ProPurple, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                Text("THREAD ↗", color = ProCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.clickable { threadParent = message; scope.launch { threadReplies = try { onLoadThread(message.id) } catch (_: Exception) { emptyList() } } })
                             }
                             if (message.replyCount > 0) {
@@ -153,7 +153,7 @@ internal fun TeamChatPro(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Ready to share with your team", color = ProMuted, fontSize = 9.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { imageUri = null }) { Text("REMOVE", color = ProPurple) }
+                        TextButton(onClick = { imageUri = null }) { Text("REMOVE", color = ProCyan) }
                     }
                 }
             }
@@ -161,13 +161,13 @@ internal fun TeamChatPro(
         if (canSend) {
             Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Surface(color = ProPanel, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(44.dp).clickable { picker.launch("image/*") }) {
-                    Box(contentAlignment = Alignment.Center) { Text("＋", color = ProPurple, fontSize = 24.sp) }
+                    Box(contentAlignment = Alignment.Center) { Text("＋", color = ProCyan, fontSize = 24.sp) }
                 }
                 OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f),
                     placeholder = { Text("Message your team…", color = ProMuted, fontSize = 12.sp) }, maxLines = 4,
                     shape = RoundedCornerShape(13.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = ProText, unfocusedTextColor = ProText,
-                        focusedBorderColor = ProPurple, unfocusedBorderColor = Color(0xFF303036), cursorColor = ProPurple))
+                        focusedBorderColor = ProCyan, unfocusedBorderColor = Color(0xFF303036), cursorColor = ProCyan))
                 Button(onClick = {
                     val body = draft.trim()
                     if ((body.isNotEmpty() || imageUri != null) && !sending) scope.launch {
@@ -181,7 +181,7 @@ internal fun TeamChatPro(
                     }
                 }, enabled = (draft.isNotBlank() || imageUri != null) && !sending, shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 13.dp, vertical = 14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ProPurple, contentColor = Color(0xFF10171A))) {
+                    colors = ButtonDefaults.buttonColors(containerColor = ProCyan, contentColor = Color(0xFF10171A))) {
                     Text(if (sending) "…" else "➤")
                 }
             }
@@ -212,7 +212,7 @@ internal fun TeamChatPro(
                         } catch (_: Exception) { onNotice("Thread reply could not be saved. Please retry.") }
                     }
                 }
-            }) { Text("ADD REPLY", color = ProPurple) } },
+            }) { Text("ADD REPLY", color = ProCyan) } },
             dismissButton = { TextButton(onClick = { threadParent = null }) { Text("CLOSE", color = ProMuted) } })
     }
 }
