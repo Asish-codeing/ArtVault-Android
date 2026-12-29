@@ -1685,7 +1685,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
         }
     ) {
     Column(Modifier.fillMaxSize().background(Color.Transparent)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(Modifier.weight(1f).then(if (selected == "Studio") Modifier else Modifier.verticalScroll(rememberScrollState())).padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 IconButton(onClick = { scope.launch { drawerState.open() } }) {
                     androidx.compose.material3.Icon(Icons.Filled.Menu, contentDescription = "Open navigation menu", tint = Color(0xFFD8D8DC))
