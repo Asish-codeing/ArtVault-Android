@@ -384,6 +384,7 @@ private class PersistentCookieJar(context: Context) : CookieJar {
 object ApiClient {
     private lateinit var cookieJar: PersistentCookieJar
     private lateinit var apiInstance: ArtVaultApi
+    private lateinit var httpClient: OkHttpClient
 
     fun initialize(context: Context) {
         if (::apiInstance.isInitialized) return
