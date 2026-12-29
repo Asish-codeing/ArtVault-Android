@@ -34,12 +34,16 @@ internal fun TeamChatPro(
     team: TeamItem,
     username: String,
     messages: List<TeamMessageItem>,
+    channel: String,
+    onChannelChange: (String) -> Unit,
     canSend: Boolean,
     onSend: suspend (String) -> Unit,
+    onToggleReaction: suspend (Long, String) -> Unit,
+    onLoadThread: suspend (Long) -> List<TeamMessageItem>,
+    onSendThread: suspend (Long, String) -> Unit,
     onNotice: (String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var channel by remember(team.id) { mutableStateOf("general") }
     var draft by remember { mutableStateOf("") }
     var expandedMembers by remember { mutableStateOf(false) }
     var threadParent by remember { mutableStateOf<TeamMessageItem?>(null) }
@@ -69,7 +73,7 @@ internal fun TeamChatPro(
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             channels.forEach { item ->
                 Surface(color = if (channel == item) Color(0xFF30263D) else ProPanel, shape = RoundedCornerShape(9.dp),
-                    modifier = Modifier.clickable { channel = item }) {
+                    modifier = Modifier.clickable { onChannelChange(item) }) {
                     Text("#" + item, color = if (channel == item) ProText else ProMuted, fontSize = 9.sp,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp), maxLines = 1)
                 }
