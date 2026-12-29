@@ -48,8 +48,7 @@ internal fun TeamChatPro(
     var expandedMembers by remember { mutableStateOf(false) }
     var threadParent by remember { mutableStateOf<TeamMessageItem?>(null) }
     var threadDraft by remember { mutableStateOf("") }
-    var localReplies by remember { mutableStateOf<Map<Long, List<String>>>(emptyMap()) }
-    var reactions by remember { mutableStateOf<Map<Long, Set<String>>>(emptyMap()) }
+    var threadReplies by remember { mutableStateOf<List<TeamMessageItem>>(emptyList()) }
     var imageUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var sending by remember { mutableStateOf(false) }
     val channels = listOf("general", "character-designs", "story-script", "wip-feedback", "references")
@@ -107,7 +106,6 @@ internal fun TeamChatPro(
             LazyColumn(Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 420.dp).padding(horizontal = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(messages.takeLast(60), key = { it.id }) { message ->
-                    val chosen = reactions[message.id].orEmpty()
                     Surface(color = if (message.sender.equals(username, true)) Color(0xFF282130) else ProCard,
                         shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(11.dp)) {
@@ -120,21 +118,23 @@ internal fun TeamChatPro(
                             Text(message.body, color = ProText, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp))
                             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 listOf("❤️", "🔥", "👏", "😂").forEach { emoji ->
-                                    Surface(color = if (emoji in chosen) Color(0xFF49365D) else Color(0xFF25252A),
+                                    val reaction = message.reactions.firstOrNull { it.emoji == emoji }
+                                    Surface(color = if (reaction?.reactedByMe == true) Color(0xFF49365D) else Color(0xFF25252A),
                                         shape = RoundedCornerShape(7.dp), modifier = Modifier.padding(end = 5.dp).clickable {
-                                            val next = chosen.toMutableSet()
-                                            if (!next.add(emoji)) next.remove(emoji)
-                                            reactions = reactions.toMutableMap().apply { put(message.id, next) }
+                                            scope.launch {
+                                                try { onToggleReaction(message.id, emoji) }
+                                                catch (_: Exception) { onNotice("Reaction could not be saved. Please retry.") }
+                                            }
                                         }) {
-                                        Text(emoji, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+                                        Text(emoji + " " + (reaction?.count ?: 0), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
                                     }
                                 }
                                 Spacer(Modifier.weight(1f))
                                 Text("THREAD ↗", color = ProPurple, fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.clickable { threadParent = message })
+                                    modifier = Modifier.clickable { threadParent = message; scope.launch { threadReplies = try { onLoadThread(message.id) } catch (_: Exception) { emptyList() } } })
                             }
-                            if (localReplies[message.id].orEmpty().isNotEmpty()) {
-                                Text("↳ " + localReplies[message.id]!!.size + " local replies", color = ProMuted, fontSize = 9.sp)
+                            if (message.replyCount > 0) {
+                                Text("↳ " + message.replyCount + " replies", color = ProMuted, fontSize = 9.sp)
                             }
                         }
                     }
@@ -188,15 +188,21 @@ internal fun TeamChatPro(
             text = {
                 Column {
                     Text(parent.body, color = ProMuted, fontSize = 12.sp)
-                    localReplies[parent.id].orEmpty().forEach { Text("↳ " + it, color = ProText, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
+                    threadReplies.forEach { Text("↳ " + it.sender + ": " + it.body, color = ProText, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
                     OutlinedTextField(value = threadDraft, onValueChange = { threadDraft = it },
                         label = { Text("Thread reply") }, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = { TextButton(onClick = {
                 if (threadDraft.isNotBlank()) {
-                    localReplies = localReplies.toMutableMap().apply { put(parent.id, get(parent.id).orEmpty() + threadDraft.trim()) }
-                    threadDraft = ""; threadParent = null
+                    val body = threadDraft.trim()
+                    scope.launch {
+                        try {
+                            onSendThread(parent.id, body)
+                            threadReplies = onLoadThread(parent.id)
+                            threadDraft = ""; threadParent = null
+                        } catch (_: Exception) { onNotice("Thread reply could not be saved. Please retry.") }
+                    }
                 }
             }) { Text("ADD REPLY", color = ProPurple) } },
             dismissButton = { TextButton(onClick = { threadParent = null }) { Text("CLOSE", color = ProMuted) } })
