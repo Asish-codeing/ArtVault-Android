@@ -1,34 +1,42 @@
-# Project status — 22 December 2026
+# ArtVault Android — project status
 
-## Repository
-Separate Android repository: `Asish-codeing/ArtVault-Android`.
-The existing ArtVault website repository is not modified.
+Last updated: 29 December 2026
 
-## Implemented in this first repository commit
-- Kotlin + Jetpack Compose native Android foundation.
-- Cinematic dark purple / blue / gold visual theme.
-- Welcome, sign-in, registration and dashboard UI.
-- Retrofit API client pointed at the current Render backend.
-- In-memory cookie handling for session-based authentication.
+## Repository and branch
+- Native Android project: `Asish-codeing/ArtVault-Android`.
+- Active development branch: `feature/team-chat-pro-phase2`.
+- The existing ArtVault website/backend repository is separate.
+- Team Chat Pro Android PR #19 and backend PR #15 remain open and unmerged.
 
-## Not yet production-ready
-- Backend request/response DTOs have not yet been verified against the deployed service.
-- Session persistence across app restarts is not implemented.
-- Live Explore/Gallery feed, uploads, likes, comments, manga editor, offline sync, tasks, submissions, XP ledger, leaderboard and admin workflows are not implemented.
-- No build or physical-device test has been run in this environment.
-- No payment or Play Store release integration is configured.
+## Verified build state
+- GitHub Actions Android CI Build #197 completed successfully.
+- The run generated the `ArtVault-Android-debug` APK artifact (about 16.75 MB).
+- The successful build includes the cyan/amber theme cleanup and 350 ms screen/workspace easing changes.
+- CI success verifies the automated build only; it does not establish physical-device QA or production readiness.
 
-## Backend contracts to verify / add
-The deployed backend must confirm the exact schemas for:
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET /api/auth/me`
+## Current visual direction
+- Obsidian `#08080C`, charcoal `#14141E`, raised surface `#1C1C28`.
+- Cyber cyan `#00F0FF` for primary actions and active/Explore states.
+- Sunset amber `#FF5E3A` for challenges and rewards.
+- Soft white `#F4F4F5`, muted grey `#9999A2`.
+- No purple or violet brand accents. The Manga Studio's user-selectable drawing palette remains available for artwork.
 
-For member work features, backend endpoints are still needed:
-- `GET /api/tasks/my`
-- `GET /api/activity/me`
-- `GET /api/points/me`
-- `POST /api/tasks/{taskId}/submissions`
-- `GET /api/leaderboard`
+## Implemented project areas
+- Kotlin + Jetpack Compose native Android app foundation and navigation.
+- Welcome, sign-in, registration, dashboard, profile and membership-related UI.
+- Retrofit/OkHttp API client and session-cookie handling.
+- Manga Studio core drawing workspace, tools, panel layouts, layers, zoom and PNG export (device QA and complete persistence still need verification).
+- Team management UI and Team Chat Pro work on a separate feature branch/PR.
+- Team Chat Pro backend work includes channel-aware messages, replies, reactions, attachment upload and server-sent event notifications; backend PR #15 is not merged or deployed.
+- Visual/motion specification and cyan/amber theme updates.
 
-Admin-only endpoints must support task creation/assignment, submission review and point adjustments. Points should be recorded server-side in an auditable ledger with actor, reason, timestamp and related task/submission. Never trust a points total supplied by the Android client.
+## Remaining verification and production work
+- Verify deployed backend DTOs, authentication and session persistence on a real device.
+- Complete end-to-end testing of Explore, Gallery, uploads, likes, comments, admin workflows, team permissions and Team Chat.
+- Verify offline behavior and sync/recovery.
+- Complete Manga Studio device testing, save/restore, export quality and performance checks.
+- Validate update-notification behavior and release packaging.
+- Review security, error handling, accessibility, performance and payment verification before any production release.
+
+## Backend contract notes
+The app targets the current Render backend URL documented in the README. Authentication and feature contracts must be checked against the live backend before treating the app as production-ready. Points/XP must be server-authoritative and auditable; never trust a total supplied by the Android client.
