@@ -100,14 +100,14 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
     }
 
     Column(Modifier.fillMaxWidth().padding(bottom=20.dp)) {
-        Text("TEAM COMMAND",color=Color(0xFFC9B6E8),fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp)
+        Text("TEAM COMMAND",color=Color(0xFF00F0FF),fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp)
         Text("Your squad. Your legacy.",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold)
         Text("15 members + 1 Team Leader · One active team per user",color=Color(0xFFA8A4AE),fontSize=11.sp)
         OutlinedButton(onClick={refresh()},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(busy)"SYNCING…" else "REFRESH")}
         if(invites.isNotEmpty()){
-            Text("INVITATIONS",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+            Text("INVITATIONS",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
             invites.forEach { item ->
-                Card(Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF19171E))){
+                Card(Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF14141E))){
                         Text(item.teamName,color=Color.White,fontWeight=FontWeight.Bold)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             Button(onClick={scope.launch{try{ApiClient.api.respondToTeamInvitation(item.id,TeamInvitationResponse(true));onNotice("Joined team.");refresh()}catch(e:Exception){onNotice("Cannot accept: you may already belong to a team.")}}}){Text("ACCEPT")}
@@ -117,7 +117,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                 }
             }
         if(teams.isEmpty() && role.equals("TEAM_LEADER",true)){
-            Text("CREATE YOUR TEAM",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+            Text("CREATE YOUR TEAM",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
             Text("Your Admin-assigned Team Leader role lets you create one team.", color=Color(0xFFA8A4AE),fontSize=11.sp)
             OutlinedTextField(name,{name=it},label={Text("Team name")},modifier=Modifier.fillMaxWidth())
             OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth())
@@ -162,9 +162,9 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
             ) { Text(if (creatingTeam) "CREATING TEAM…" else "CREATE TEAM") }
         }
         if(teams.isNotEmpty()){
-            Text(if(admin)"ALL TEAMS" else "YOUR TEAM",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+            Text(if(admin)"ALL TEAMS" else "YOUR TEAM",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
             teams.forEach { team ->
-                Card(onClick={selectedId=team.id;scope.launch{messages=try{ApiClient.api.teamMessages(team.id, selectedChannel)}catch(e:Exception){emptyList()};try{matches=ApiClient.api.teamMatches(team.id);logs=ApiClient.api.teamActivity(team.id)}catch(e:Exception){onNotice("Could not load team match history and activity.")}}},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=if(team.id==selectedId)Color(0xFF30243D) else Color(0xFF151519))){
+                Card(onClick={selectedId=team.id;scope.launch{messages=try{ApiClient.api.teamMessages(team.id, selectedChannel)}catch(e:Exception){emptyList()};try{matches=ApiClient.api.teamMatches(team.id);logs=ApiClient.api.teamActivity(team.id)}catch(e:Exception){onNotice("Could not load team match history and activity.")}}},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=if(team.id==selectedId)Color(0xFF10343A) else Color(0xFF151519))){
                     Column(Modifier.padding(12.dp)){Text(team.name,color=Color.White,fontWeight=FontWeight.Bold);Text("Leader: ${team.leader} · ${team.memberCount}/15 members",color=Color(0xFFA8A4AE),fontSize=12.sp)}
                 }
             }
@@ -175,7 +175,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                 Column(Modifier.padding(12.dp)){
                     Text(selected.name,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold)
                     Text(selected.description,color=Color(0xFFA8A4AE))
-                    Text("CAPACITY: ${selected.memberCount}/15 MEMBERS + 1 LEADER",color=Color(0xFFE2D8F0),fontSize=11.sp)
+                    Text("CAPACITY: ${selected.memberCount}/15 MEMBERS + 1 LEADER",color=Color(0xFFB8F7FF),fontSize=11.sp)
                     if(manager){
                         OutlinedTextField(name,{name=it},label={Text("Team name")},modifier=Modifier.fillMaxWidth())
                         OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth())
@@ -189,7 +189,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                         }
                         if(eligibleUsers.isEmpty()) Text("No eligible users found.",color=Color(0xFFA8A4AE),fontSize=12.sp)
                     }
-                    Text("MEMBERS",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+                    Text("MEMBERS",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
                     Text("★ ${selected.leader} — TEAM LEADER",color=Color.White)
                     selected.members.forEach{member->
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
@@ -242,7 +242,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                 },
                 onNotice = onNotice
             )
-            Text("MATCH HISTORY",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+            Text("MATCH HISTORY",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
             matches.forEach{Text("${it.result} vs ${it.opponent} · ${it.points} pts",color=Color.White,fontSize=12.sp)}
             if(manager){
                 OutlinedTextField(opponent,{opponent=it},label={Text("Opponent / event")},modifier=Modifier.fillMaxWidth())
@@ -250,11 +250,11 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                 OutlinedTextField(points,{points=it.filter(Char::isDigit)},label={Text("Points")},modifier=Modifier.fillMaxWidth())
                 Button(onClick={scope.launch{try{ApiClient.api.addTeamMatch(selected.id,TeamMatchRequest(opponent,result,points.toIntOrNull()?:0));opponent="";matches=ApiClient.api.teamMatches(selected.id);ranking=ApiClient.api.teamLeaderboard();onNotice("Match recorded.")}catch(e:Exception){onNotice("Match could not be saved.")}}},enabled=opponent.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("ADD MATCH RESULT")}
             }
-            Text("ACTIVITY LOG",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+            Text("ACTIVITY LOG",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
             logs.take(25).forEach{Text("${it.actor}: ${it.details}",color=Color(0xFFA8A4AE),fontSize=11.sp)}
         }
         Spacer(Modifier.height(16.dp))
-        Text("TEAM LEADERBOARD",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+        Text("TEAM LEADERBOARD",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
         ranking.forEachIndexed{index,item->
             Text("#${index+1} ${item.teamName} — ${item.points} pts · ${item.wins} wins",color=Color.White,fontSize=13.sp,modifier=Modifier.padding(vertical=4.dp))
         }
