@@ -21,4 +21,4 @@ Authentication endpoint assumptions are documented in `PROJECT_STATUS.md`. Confi
 4. Run the app on an emulator or Android device.
 
 ## Current scope
-The initial native scaffold includes a welcome screen, separate registration and login screens, a home dashboard, and preview navigation for Explore, Gallery, Tasks, and Profile. Features marked preview are not yet backed by live APIs.
+The native app includes welcome, registration/login, dashboard navigation, a Manga Studio drawing workspace, team management UI, and Team Chat Pro development. Some areas remain previews or depend on backend contracts that still need end-to-end verification. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for verified progress and remaining QA.
