@@ -1,0 +1,243 @@
+package com.artvault.android
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.max
+
+private data class StudioLayer(val id: Int, val name: String, val visible: Boolean = true, val opacity: Float = 1f)
+private data class StudioStroke(val points: List<Offset>, val color: Color, val width: Float, val layerId: Int, val clip: Rect)
+
+@Composable
+internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
+    val ink = Color(0xFF151519)
+    val panel = Color(0xFF1B1B20)
+    val violet = Color(0xFF8B5CF6)
+    val muted = Color(0xFF9A9AA3)
+    var layers by remember { mutableStateOf(listOf(StudioLayer(1, "Ink"), StudioLayer(2, "Rough Sketch"))) }
+    var activeLayer by remember { mutableStateOf(1) }
+    var nextLayerId by remember { mutableStateOf(3) }
+    var strokes by remember { mutableStateOf<List<StudioStroke>>(emptyList()) }
+    var redo by remember { mutableStateOf<List<StudioStroke>>(emptyList()) }
+    var currentPoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    var currentClip by remember { mutableStateOf(Rect.Zero) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    var tool by remember { mutableStateOf("G-PEN") }
+    var brushSize by remember { mutableStateOf(3.2f) }
+    var zoom by remember { mutableStateOf(1f) }
+    var panX by remember { mutableStateOf(0f) }
+    var panY by remember { mutableStateOf(0f) }
+    var layout by remember { mutableStateOf(0) }
+    var splitVertical by remember { mutableStateOf(true) }
+    var status by remember { mutableStateOf("Choose a tool and start inking your page.") }
+
+    fun panelRects(w: Float, h: Float): List<Rect> = when (layout) {
+        1 -> listOf(Rect(0f, 0f, w, h))
+        2 -> listOf(Rect(0f, 0f, w, h * .5f), Rect(0f, h * .5f, w, h))
+        3 -> listOf(Rect(0f, 0f, w * .5f, h * .5f), Rect(w * .5f, 0f, w, h * .5f), Rect(0f, h * .5f, w * .5f, h), Rect(w * .5f, h * .5f, w, h))
+        else -> listOf(Rect(0f, 0f, w * .58f, h * .58f), Rect(w * .58f, 0f, w, h * .58f), Rect(0f, h * .58f, w, h))
+    }
+    fun zoomTo(value: Float) {
+        zoom = value.coerceIn(1f, 3f)
+        val maxX = canvasSize.width * (zoom - 1f) / 2f
+        val maxY = canvasSize.height * (zoom - 1f) / 2f
+        panX = if (zoom == 1f) 0f else panX.coerceIn(-maxX, maxX)
+        panY = if (zoom == 1f) 0f else panY.coerceIn(-maxY, maxY)
+    }
+    fun addLayer() {
+        val layer = StudioLayer(nextLayerId, "Layer $nextLayerId")
+        layers = layers + layer
+        activeLayer = layer.id
+        nextLayerId++
+        status = "New editable layer added."
+    }
+    fun splitPanels() {
+        val existing = panelRects(1000f, 1400f)
+        if (existing.size >= 8) { status = "Panel limit reached. Remove or combine panels before adding more."; return }
+        val selected = existing.last()
+        val extra = if (splitVertical) {
+            Rect(selected.left, selected.top, selected.center.x, selected.bottom) to Rect(selected.center.x, selected.top, selected.right, selected.bottom)
+        } else {
+            Rect(selected.left, selected.top, selected.right, selected.center.y) to Rect(selected.left, selected.center.y, selected.right, selected.bottom)
+        }
+        // Switch to a custom split layout: retain existing panels and split the last one.
+        customPanels = (existing.dropLast(1) + listOf(extra.first, extra.second)).map { Rect(it.left / 1000f, it.top / 1400f, it.right / 1000f, it.bottom / 1400f) }
+        layout = 99
+        status = "Panel split added. New strokes are clipped to their selected frame."
+    }
+    val panels = if (layout == 99) customPanels.map { Rect(it.left * canvasSize.width, it.top * canvasSize.height, it.right * canvasSize.width, it.bottom * canvasSize.height) } else panelRects(canvasSize.width.toFloat(), canvasSize.height.toFloat())
+    val visibleLayerIds = layers.filter { it.visible }.map { it.id }.toSet()
+
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("MANGA STUDIO / PRO WORKSPACE", color = violet, fontSize = 14.sp)
+        Text("A focused drawing desk. Your existing page navigation is retained with bounded 300% zoom.", color = muted, fontSize = 12.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("TOOLS", color = Color.White, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("G-PEN", "PENCIL", "BRUSH", "ERASER").forEach { name ->
+                        if (tool == name) Button(onClick = { tool = name }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = violet)) { Text(name, fontSize = 9.sp) }
+                        else OutlinedButton(onClick = { tool = name }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)) { Text(name, fontSize = 9.sp) }
+                    }
+                }
+                Text("Brush size · ${brushSize.toInt()} px", color = muted, fontSize = 11.sp)
+                Slider(value = brushSize, onValueChange = { brushSize = it }, valueRange = 1f..18f)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OutlinedButton(onClick = { if (strokes.isNotEmpty()) { redo = redo + strokes.last(); strokes = strokes.dropLast(1) } }, modifier = Modifier.weight(1f), enabled = strokes.isNotEmpty()) { Text("UNDO") }
+                    OutlinedButton(onClick = { if (redo.isNotEmpty()) { strokes = strokes + redo.last(); redo = redo.dropLast(1) } }, modifier = Modifier.weight(1f), enabled = redo.isNotEmpty()) { Text("REDO") }
+                    OutlinedButton(onClick = { currentPoints = emptyList(); strokes = emptyList(); redo = emptyList(); status = "Page ink cleared." }, modifier = Modifier.weight(1f)) { Text("CLEAR") }
+                }
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("SMART PANEL LAYOUT", color = Color.White, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("ONE", "STACK", "GRID", "HERO").forEachIndexed { index, label ->
+                        val selected = layout == index
+                        if (selected) Button(onClick = { layout = index }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp), colors = ButtonDefaults.buttonColors(containerColor = violet)) { Text(label, fontSize = 9.sp) }
+                        else OutlinedButton(onClick = { layout = index; customPanels = emptyList() }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp)) { Text(label, fontSize = 9.sp) }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { splitVertical = true; splitPanels() }, modifier = Modifier.weight(1f)) { Text("KNIFE · VERTICAL") }
+                    OutlinedButton(onClick = { splitVertical = false; splitPanels() }, modifier = Modifier.weight(1f)) { Text("KNIFE · HORIZONTAL") }
+                }
+                Text("Each new stroke is clipped to the panel where the stroke begins.", color = muted, fontSize = 11.sp)
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("LAYER STACK", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    OutlinedButton(onClick = { addLayer() }) { Text("+ LAYER") }
+                }
+                layers.forEach { layer ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = { activeLayer = layer.id }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (activeLayer == layer.id) violet else Color(0xFF303038))) { Text(layer.name, fontSize = 10.sp) }
+                        OutlinedButton(onClick = { layers = layers.map { if (it.id == layer.id) it.copy(visible = !it.visible) else it } }) { Text(if (layer.visible) "SHOW" else "HIDE", fontSize = 9.sp) }
+                    }
+                }
+                Text("Active layer: ${layers.firstOrNull { it.id == activeLayer }?.name ?: "Ink"}", color = muted, fontSize = 11.sp)
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("CANVAS NAVIGATION", color = Color.White, fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { zoomTo(zoom - .2f) }, modifier = Modifier.weight(1f), enabled = zoom > 1f) { Text("−") }
+                    Text("${(zoom * 100).toInt()}%", color = Color.White, modifier = Modifier.padding(horizontal = 12.dp))
+                    OutlinedButton(onClick = { zoomTo(zoom + .2f) }, modifier = Modifier.weight(1f), enabled = zoom < 3f) { Text("+") }
+                    OutlinedButton(onClick = { zoomTo(1f); panX = 0f; panY = 0f }) { Text("FIT") }
+                }
+                Slider(value = zoom, onValueChange = { zoomTo(it) }, valueRange = 1f..3f)
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth().border(1.dp, violet.copy(alpha = .5f), RoundedCornerShape(14.dp)),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Canvas(
+                modifier = Modifier.fillMaxWidth().height(560.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = panX; translationY = panY }
+                    .onSizeChanged { canvasSize = it }
+                    .pointerInput(tool, activeLayer, zoom, layout, panels) {
+                        detectDragGestures(
+                            onDragStart = { position ->
+                                val selected = panels.firstOrNull { it.contains(position) } ?: Rect(0f, 0f, size.width, size.height)
+                                currentClip = selected
+                                currentPoints = listOf(position)
+                            },
+                            onDrag = { change, _ -> change.consume(); currentPoints = currentPoints + change.position },
+                            onDragEnd = {
+                                if (currentPoints.isNotEmpty()) {
+                                    val color = if (tool == "ERASER") Color.White else if (activeLayer == 2) Color(0xFF8A8A8A) else ink
+                                    val width = if (tool == "ERASER") brushSize * 3f else brushSize
+                                    strokes = strokes + StudioStroke(currentPoints, color, width, activeLayer, currentClip)
+                                    redo = emptyList()
+                                }
+                                currentPoints = emptyList()
+                            },
+                            onDragCancel = { currentPoints = emptyList() }
+                        )
+                    }
+            ) {
+                val pagePanels = if (layout == 99) customPanels.map { Rect(it.left * size.width, it.top * size.height, it.right * size.width, it.bottom * size.height) } else panelRects(size.width, size.height)
+                pagePanels.forEach { p ->
+                    drawRect(Color(0xFF202024), Offset(p.left, p.top), androidx.compose.ui.geometry.Size(p.width, p.height), style = Stroke(width = 3.dp.toPx()))
+                }
+                (strokes + if (currentPoints.isNotEmpty()) listOf(StudioStroke(currentPoints, if (tool == "ERASER") Color.White else ink, if (tool == "ERASER") brushSize * 3f else brushSize, activeLayer, currentClip)) else emptyList())
+                    .filter { it.layerId in visibleLayerIds || it.layerId == activeLayer }
+                    .forEach { stroke ->
+                        val layerOpacity = layers.firstOrNull { it.id == stroke.layerId }?.opacity ?: 1f
+                        clipRect(stroke.clip.left, stroke.clip.top, stroke.clip.right, stroke.clip.bottom) {
+                            val path = Path().apply {
+                                if (stroke.points.isNotEmpty()) {
+                                    moveTo(stroke.points.first().x, stroke.points.first().y)
+                                    stroke.points.drop(1).forEach { lineTo(it.x, it.y) }
+                                }
+                            }
+                            drawPath(path, stroke.color.copy(alpha = layerOpacity), style = Stroke(stroke.width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                            if (stroke.points.size == 1) drawCircle(stroke.color.copy(alpha = layerOpacity), stroke.width.dp.toPx() / 2f, stroke.points.first())
+                        }
+                    }
+            }
+        }
+        Text(status, color = muted, fontSize = 11.sp)
+        Text("Phase 1 core: live inking, erasing, undo/redo, editable layers, panel templates and panel clipping. Export and additional effects are scheduled for later phases.", color = muted, fontSize = 11.sp)
+        Spacer(Modifier.size(4.dp))
+    }
+}
+
+private var customPanels: List<Rect> = emptyList()
