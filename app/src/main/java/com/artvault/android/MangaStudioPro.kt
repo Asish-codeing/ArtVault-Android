@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,6 +43,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -303,7 +303,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                         )
                     }
             ) {
-                val pagePanels = if (layout == 99) customPanels.map { Rect(it.left * size.width, it.top * size.height, it.right * size.width, it.bottom * size.height) } else panelRects(size.width, size.height)
+                val pagePanels = if (layout == 99) customPanels.map { Rect(it.left * size.width.toFloat(), it.top * size.height.toFloat(), it.right * size.width.toFloat(), it.bottom * size.height.toFloat()) } else panelRects(size.width, size.height)
                 pagePanels.forEach { p ->
                     drawRect(Color(0xFF202024), Offset(p.left, p.top), androidx.compose.ui.geometry.Size(p.width, p.height), style = Stroke(width = 3.dp.toPx()))
                 }
