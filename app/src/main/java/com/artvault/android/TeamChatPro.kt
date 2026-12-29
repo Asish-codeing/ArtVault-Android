@@ -38,6 +38,7 @@ internal fun TeamChatPro(
     onChannelChange: (String) -> Unit,
     canSend: Boolean,
     onSend: suspend (String) -> Unit,
+    onUploadAttachment: suspend (android.net.Uri, String) -> Unit,
     onToggleReaction: suspend (Long, String) -> Unit,
     onLoadThread: suspend (Long) -> List<TeamMessageItem>,
     onSendThread: suspend (Long, String) -> Unit,
@@ -115,7 +116,11 @@ internal fun TeamChatPro(
                                 Spacer(Modifier.weight(1f))
                                 Text(message.createdAt?.replace("T", " ")?.take(16) ?: "", color = ProMuted, fontSize = 9.sp)
                             }
-                            Text(message.body, color = ProText, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp))
+                            if (message.body.isNotBlank()) Text(message.body, color = ProText, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp))
+                            message.imageUrl?.let { url ->
+                                AsyncImage(model = url, contentDescription = "Team artwork attachment",
+                                    modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).padding(top = 8.dp))
+                            }
                             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 listOf("❤️", "🔥", "👏", "😂").forEach { emoji ->
                                     val reaction = message.reactions.firstOrNull { it.emoji == emoji }
@@ -147,7 +152,7 @@ internal fun TeamChatPro(
                     AsyncImage(model = uri, contentDescription = "Selected artwork preview",
                         modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Local artwork preview · upload API not connected yet", color = ProMuted, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                        Text("Ready to share with your team", color = ProMuted, fontSize = 9.sp, modifier = Modifier.weight(1f))
                         TextButton(onClick = { imageUri = null }) { Text("REMOVE", color = ProPurple) }
                     }
                 }
@@ -165,13 +170,16 @@ internal fun TeamChatPro(
                         focusedBorderColor = ProPurple, unfocusedBorderColor = Color(0xFF303036), cursorColor = ProPurple))
                 Button(onClick = {
                     val body = draft.trim()
-                    if (body.isNotEmpty() && !sending) scope.launch {
+                    if ((body.isNotEmpty() || imageUri != null) && !sending) scope.launch {
                         sending = true
-                        try { onSend(body); draft = "" }
-                        catch (_: Exception) { onNotice("Message could not be sent. Please retry.") }
+                        try {
+                            val attachment = imageUri
+                            if (attachment != null) onUploadAttachment(attachment, body) else onSend(body)
+                            draft = ""; imageUri = null
+                        } catch (_: Exception) { onNotice("Message could not be sent. Please retry.") }
                         finally { sending = false }
                     }
-                }, enabled = draft.isNotBlank() && !sending, shape = RoundedCornerShape(12.dp),
+                }, enabled = (draft.isNotBlank() || imageUri != null) && !sending, shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 13.dp, vertical = 14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = ProPurple, contentColor = Color(0xFF17131D))) {
                     Text(if (sending) "…" else "➤")
