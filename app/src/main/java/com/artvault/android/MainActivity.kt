@@ -12,6 +12,7 @@ import android.widget.Toast
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
+import android.util.Log
 import android.graphics.Paint as NativePaint
 import android.graphics.Path as NativePath
 import android.os.Build
@@ -325,6 +326,32 @@ private fun ArtVaultApp() {
     }
 }
 
+
+@Composable
+private fun MangaStudioCrashGuard(onSaved: () -> Unit) {
+    var studioFailed by remember { mutableStateOf(false) }
+    if (studioFailed) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("MANGA STUDIO COULD NOT OPEN", color = Color(0xFFFF5E3A), fontWeight = FontWeight.Bold)
+            Text(
+                "The Studio screen hit an error while opening. Your artwork has not been changed. Please return to Home and try again.",
+                color = Muted
+            )
+            OutlinedButton(onClick = { studioFailed = false }) { Text("RETRY MANGA STUDIO") }
+        }
+        return
+    }
+    try {
+        MangaStudioPro(onSaved = onSaved)
+    } catch (error: Exception) {
+        Log.e("ArtVaultStudio", "Manga Studio failed during screen composition", error)
+        studioFailed = true
+    }
+}
 
 @Composable
 private fun SmokeBackdrop(modifier: Modifier = Modifier) {
@@ -1856,7 +1883,9 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     FreeFireTournamentScreen(isAdmin = role.equals("ADMIN", ignoreCase = true))
                 }
                 "Studio" -> {
-                    MangaStudioPro(onSaved = { awardChallenge("create-manga") })
+                    MangaStudioCrashGuard(
+                        onSaved = { awardChallenge("create-manga") }
+                    )
                 }
                 "Admin" -> {
                     AdminPremiumDashboard(
