@@ -137,15 +137,15 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 import java.io.IOException
 
-private val Ink = Color(0xFF070709)
-private val Panel = Color(0xFF151519)
+private val Ink = Color(0xFF08080C)
+private val Panel = Color(0xFF14141E)
 private val CyberCyan = Color(0xFF00F0FF)
 private val Gold = Color(0xFFF0EDF5)
 private val HomeCyan = Color(0xFF00F0FF)
 private val ExploreBlue = Color(0xFFB8F7FF)
 private val GalleryAmber = Color(0xFFFFB36B)
 private val TaskGreen = Color(0xFFFFB36B)
-private val StudioPink = Color(0xFF00D9E8)
+private val StudioPink = Color(0xFF9999A2)
 private val ProfileLilac = Color(0xFFB8F7FF)
 private val Muted = Color(0xFFA8A4AE)
 
@@ -342,7 +342,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
         label = "smoke-rise"
     )
     Canvas(modifier = modifier) {
-        drawRect(Color(0xFF070709))
+        drawRect(Color(0xFF08080C))
         val w = size.width
         val h = size.height
         val puffs = listOf(
@@ -519,7 +519,7 @@ private fun AuthScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(16.dp))
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17243A)), modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1C28)), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("REGISTRATION FEE · ₹20", color = Gold, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
@@ -633,7 +633,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     var activePoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var tool by remember { mutableStateOf("PEN") }
-    var brushColor by remember { mutableStateOf(Color(0xFF17131F)) }
+    var brushColor by remember { mutableStateOf(Color(0xFF171717)) }
     var brushSize by remember { mutableStateOf(2.8f) }
     var pencilPreset by remember { mutableStateOf("HB") }
     var stabilizerStrength by remember { mutableStateOf(0.35f) }
@@ -699,7 +699,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
             } catch (_: Exception) { null }
         }
     }
-    val palette = listOf(Color(0xFF17131F), Color(0xFFEF4444), Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFF00F0FF), Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF6B7280))
+    val palette = listOf(Color(0xFF171717), Color(0xFFEF4444), Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFF00F0FF), Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF6B7280))
 
     fun runAi() {
         if (aiPrompt.isBlank()) { aiMessage = "Describe what you want the AI to create."; return }
@@ -828,7 +828,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("MANGA STUDIO", color = StudioPink, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text("A creator's desk: build panels, ink your scene and give characters a voice.", color = Muted, fontSize = 13.sp)
-        Card(modifier = Modifier.fillMaxWidth().border(1.dp, Gold.copy(alpha = 0.35f), RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111E32))) {
+        Card(modifier = Modifier.fillMaxWidth().border(1.dp, Gold.copy(alpha = 0.35f), RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1C28))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("✦ AI MANGA STUDIO", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Sketch-to-anime · Character creator · Manga assistant · AI colouring", color = Muted, fontSize = 12.sp)
@@ -866,7 +866,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                     Image(bitmap = aiOutputBitmap!!.asImageBitmap(), contentDescription = "Generated ArtVault AI artwork", modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit)
                 }
                 if (aiText.isNotBlank()) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1424)), modifier = Modifier.fillMaxWidth()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF14141E)), modifier = Modifier.fillMaxWidth()) {
                         Text(aiText, color = Color.White, modifier = Modifier.padding(12.dp), fontSize = 13.sp)
                     }
                 }
@@ -1664,7 +1664,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         Triple("Team Management", "Build and manage your team", "Teams")
                     ).forEachIndexed { index, item ->
                         val isStudio = item.third == "Studio"
-                        val workspaceAccent = when (item.third) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF9CCBFF); else -> StudioPink }
+                        val workspaceAccent = when (item.third) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF00F0FF); else -> StudioPink }
                         val slideDown = if (workspaceExpanded && !isStudio) workspaceShift else 0.dp
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer {
@@ -1675,7 +1675,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                 cameraDistance = 22f * density
                             }.shadow(if (isStudio) 22.dp else 14.dp, RoundedCornerShape(16.dp))
                                 .border(if (isStudio) 2.dp else 1.dp, workspaceAccent.copy(alpha = if (isStudio) 0.85f else 0.48f), RoundedCornerShape(16.dp)),
-                            colors = CardDefaults.cardColors(containerColor = if (isStudio) Color(0xFF142B4A) else Panel),
+                            colors = CardDefaults.cardColors(containerColor = if (isStudio) Color(0xFF1C1C28) else Panel),
                             shape = RoundedCornerShape(16.dp),
                             onClick = {
                                 if (isStudio) workspaceExpanded = !workspaceExpanded
@@ -2092,7 +2092,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             onDismissRequest = { viewingDrawing = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF10090D)) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF08080C)) {
                 Column(Modifier.fillMaxSize().padding(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
