@@ -57,7 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import kotlin.math.max
 
 private data class StudioLayer(val id: Int, val name: String, val visible: Boolean = true, val opacity: Float = 1f)
-private data class StudioStroke(val points: List<Offset>, val color: Color, val width: Float, val layerId: Int, val clip: Rect)
+private data class StudioStroke(val points: List<Offset>, val color: Color, val width: Float, val layerId: Int, val clip: Rect, val eraser: Boolean = false)
 
 @Composable
 internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
@@ -152,7 +152,8 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                     native.clipRect(stroke.clip.left, stroke.clip.top, stroke.clip.right, stroke.clip.bottom)
                     val opacity = layers.firstOrNull { it.id == stroke.layerId }?.opacity ?: 1f
                     val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-                        color = stroke.color.copy(alpha = opacity).toArgb()
+                        // Export keeps the manga paper white; eraser strokes reveal that paper.
+                        color = (if (stroke.eraser) Color.White else stroke.color).copy(alpha = if (stroke.eraser) 1f else opacity).toArgb()
                         style = NativePaint.Style.STROKE
                         strokeWidth = stroke.width * context.resources.displayMetrics.density
                         strokeCap = NativePaint.Cap.ROUND
@@ -292,9 +293,10 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                             onDrag = { change, _ -> change.consume(); currentPoints = currentPoints + change.position },
                             onDragEnd = {
                                 if (currentPoints.isNotEmpty()) {
-                                    val color = if (tool == "ERASER") Color.White else if (activeLayer == 2) Color(0xFF8A8A8A) else ink
-                                    val width = if (tool == "ERASER") brushSize * 3f else brushSize
-                                    strokes = strokes + StudioStroke(currentPoints, color, width, activeLayer, currentClip)
+                                    val eraser = tool == "ERASER"
+                                    val color = if (activeLayer == 2) Color(0xFF8A8A8A) else ink
+                                    val width = if (eraser) brushSize * 3f else brushSize
+                                    strokes = strokes + StudioStroke(currentPoints, color, width, activeLayer, currentClip, eraser)
                                     redo = emptyList()
                                 }
                                 currentPoints = emptyList()
@@ -307,7 +309,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                 pagePanels.forEach { p ->
                     drawRect(Color(0xFF202024), Offset(p.left, p.top), androidx.compose.ui.geometry.Size(p.width, p.height), style = Stroke(width = 3.dp.toPx()))
                 }
-                (strokes + if (currentPoints.isNotEmpty()) listOf(StudioStroke(currentPoints, if (tool == "ERASER") Color.White else ink, if (tool == "ERASER") brushSize * 3f else brushSize, activeLayer, currentClip)) else emptyList())
+                (strokes + if (currentPoints.isNotEmpty()) listOf(StudioStroke(currentPoints, ink, if (tool == "ERASER") brushSize * 3f else brushSize, activeLayer, currentClip, tool == "ERASER")) else emptyList())
                     .filter { it.layerId in visibleLayerIds || it.layerId == activeLayer }
                     .forEach { stroke ->
                         val layerOpacity = layers.firstOrNull { it.id == stroke.layerId }?.opacity ?: 1f
@@ -318,8 +320,10 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                                     stroke.points.drop(1).forEach { lineTo(it.x, it.y) }
                                 }
                             }
-                            drawPath(path, stroke.color.copy(alpha = layerOpacity), style = Stroke(stroke.width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                            if (stroke.points.size == 1) drawCircle(stroke.color.copy(alpha = layerOpacity), stroke.width.dp.toPx() / 2f, stroke.points.first())
+                            val strokeColor = if (stroke.eraser) Color.Transparent else stroke.color.copy(alpha = layerOpacity)
+                            val strokeBlend = if (stroke.eraser) androidx.compose.ui.graphics.BlendMode.Clear else androidx.compose.ui.graphics.BlendMode.SrcOver
+                            drawPath(path, strokeColor, style = Stroke(stroke.width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = strokeBlend)
+                            if (stroke.points.size == 1) drawCircle(strokeColor, stroke.width.dp.toPx() / 2f, stroke.points.first(), blendMode = strokeBlend)
                         }
                     }
             }
