@@ -405,7 +405,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                     drawRect(Color(0xFF202024), Offset(p.left, p.top), androidx.compose.ui.geometry.Size(p.width, p.height), style = Stroke(width = 3.dp.toPx()))
                 }
                 (strokes + if (currentPoints.isNotEmpty()) listOf(StudioStroke(currentPoints, brushColor, if (tool == "ERASER") brushSize * 3f else brushSize, activeLayer, currentClip, tool == "ERASER", currentPressures)) else emptyList())
-                    .filter { it.layerId in visibleLayerIds || it.layerId == activeLayer }
+                    .filter { it.layerId in visibleLayerIds }
                     .forEach { stroke ->
                         val layerOpacity = layers.firstOrNull { it.id == stroke.layerId }?.opacity ?: 1f
                         clipRect(stroke.clip.left, stroke.clip.top, stroke.clip.right, stroke.clip.bottom) {
