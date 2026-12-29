@@ -212,6 +212,23 @@ private fun mangaPanelRects(width: Float, height: Float, layout: Int): List<Rect
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Save the uncaught exception from a feature screen so the next launch can share it.
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                val trace = java.io.StringWriter().also { writer ->
+                    error.printStackTrace(java.io.PrintWriter(writer))
+                }.toString()
+                openFileOutput("last_crash.txt", MODE_PRIVATE).use { stream ->
+                    stream.write(trace.toByteArray(Charsets.UTF_8))
+                }
+            } catch (_: Throwable) {
+                // Never let diagnostic persistence replace the original crash.
+            }
+            previousHandler?.uncaughtException(thread, error)
+        }
+
         ApiClient.initialize(applicationContext)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
@@ -239,6 +256,52 @@ private fun ArtVaultApp() {
     var accountRole by remember { mutableStateOf("USER") }
     var status by remember { mutableStateOf("") }
     var restoringSession by remember { mutableStateOf(true) }
+    val context = LocalContext.current
+    var pendingCrashReport by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        val crashFile = java.io.File(context.filesDir, "last_crash.txt")
+        if (crashFile.isFile) {
+            pendingCrashReport = runCatching { crashFile.readText().take(12000) }.getOrNull()
+        }
+    }
+
+    pendingCrashReport?.let { report ->
+        AlertDialog(
+            onDismissRequest = {
+                java.io.File(context.filesDir, "last_crash.txt").delete()
+                pendingCrashReport = null
+            },
+            title = { Text("ArtVault crash report") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState())
+                ) {
+                    Text("Manga Studio or another screen closed unexpectedly. Share this technical report so the crash can be traced. It contains the exception stack trace, not your artwork or password.")
+                    Spacer(Modifier.height(10.dp))
+                    Text(report, color = Muted, fontSize = 10.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "ArtVault Android crash report")
+                        putExtra(Intent.EXTRA_TEXT, report)
+                    }
+                    context.startActivity(Intent.createChooser(send, "Share crash report"))
+                    java.io.File(context.filesDir, "last_crash.txt").delete()
+                    pendingCrashReport = null
+                }) { Text("SHARE REPORT") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    java.io.File(context.filesDir, "last_crash.txt").delete()
+                    pendingCrashReport = null
+                }) { Text("DISMISS") }
+            }
+        )
+    }
 
     LaunchedEffect(Unit) {
         try {
