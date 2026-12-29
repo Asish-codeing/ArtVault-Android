@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawLine
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
@@ -59,7 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import kotlin.math.max
 
 private data class StudioLayer(val id: Int, val name: String, val visible: Boolean = true, val opacity: Float = 1f, val locked: Boolean = false)
-private data class StudioStroke(val points: List<Offset>, val color: Color, val width: Float, val layerId: Int, val clip: Rect, val eraser: Boolean = false)
+private data class StudioStroke(val points: List<Offset>, val color: Color, val width: Float, val layerId: Int, val clip: Rect, val eraser: Boolean = false, val pressures: List<Float> = emptyList())
 
 @Composable
 internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
@@ -74,6 +75,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
     var strokes by remember { mutableStateOf<List<StudioStroke>>(emptyList()) }
     var redo by remember { mutableStateOf<List<StudioStroke>>(emptyList()) }
     var currentPoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    var currentPressures by remember { mutableStateOf<List<Float>>(emptyList()) }
     var currentClip by remember { mutableStateOf(Rect.Zero) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var tool by remember { mutableStateOf("G-PEN") }
@@ -181,13 +183,19 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                         strokeCap = NativePaint.Cap.ROUND
                         strokeJoin = NativePaint.Join.ROUND
                     }
-                    val path = NativePath()
-                    if (stroke.points.isNotEmpty()) {
-                        path.moveTo(stroke.points.first().x, stroke.points.first().y)
-                        stroke.points.drop(1).forEach { path.lineTo(it.x, it.y) }
+                    if (stroke.points.size == 1) {
+                        val pressure = stroke.pressures.firstOrNull() ?: 1f
+                        paint.strokeWidth = stroke.width * (0.35f + pressure * 0.9f) * context.resources.displayMetrics.density
+                        native.drawCircle(stroke.points.first().x, stroke.points.first().y, paint.strokeWidth / 2f, paint)
+                    } else {
+                        for (index in 1 until stroke.points.size) {
+                            val p0 = stroke.points[index - 1]
+                            val p1 = stroke.points[index]
+                            val pressure = ((stroke.pressures.getOrNull(index - 1) ?: 1f) + (stroke.pressures.getOrNull(index) ?: 1f)) / 2f
+                            paint.strokeWidth = stroke.width * (0.35f + pressure * 0.9f) * context.resources.displayMetrics.density
+                            native.drawLine(p0.x, p0.y, p1.x, p1.y, paint)
+                        }
                     }
-                    native.drawPath(path, paint)
-                    if (stroke.points.size == 1) native.drawCircle(stroke.points.first().x, stroke.points.first().y, paint.strokeWidth / 2f, paint)
                     native.restore()
                 }
                 native.restore()
@@ -238,7 +246,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                         else OutlinedButton(onClick = { tool = name }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)) { Text(name, fontSize = 9.sp) }
                     }
                 }
-                Text("Brush size · ${brushSize.toInt()} px", color = muted, fontSize = 11.sp)
+                Text("Brush size · ${brushSize.toInt()} px · stylus pressure enabled", color = muted, fontSize = 11.sp)
                 Slider(value = brushSize, onValueChange = { brushSize = it }, valueRange = 1f..18f)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedButton(onClick = { if (strokes.isNotEmpty()) { redo = redo + strokes.last(); strokes = strokes.dropLast(1) } }, modifier = Modifier.weight(1f), enabled = strokes.isNotEmpty()) { Text("UNDO") }
@@ -342,20 +350,28 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                                 val selected = panels.firstOrNull { it.contains(position) } ?: Rect(0f, 0f, size.width.toFloat(), size.height.toFloat())
                                 currentClip = selected
                                 currentPoints = listOf(position)
+                                currentPressures = listOf(1f)
                                 }
                             },
-                            onDrag = { change, _ -> change.consume(); if (layers.firstOrNull { it.id == activeLayer }?.locked != true) currentPoints = currentPoints + change.position },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                if (layers.firstOrNull { it.id == activeLayer }?.locked != true) {
+                                    currentPoints = currentPoints + change.position
+                                    currentPressures = currentPressures + change.pressure.coerceIn(0.05f, 1f)
+                                }
+                            },
                             onDragEnd = {
                                 if (currentPoints.isNotEmpty()) {
                                     val eraser = tool == "ERASER"
                                     val color = if (activeLayer == 2) Color(0xFF8A8A8A) else ink
                                     val width = if (eraser) brushSize * 3f else brushSize
-                                    strokes = strokes + StudioStroke(currentPoints, color, width, activeLayer, currentClip, eraser)
+                                    strokes = strokes + StudioStroke(currentPoints, color, width, activeLayer, currentClip, eraser, currentPressures)
                                     redo = emptyList()
                                 }
                                 currentPoints = emptyList()
+                                currentPressures = emptyList()
                             },
-                            onDragCancel = { currentPoints = emptyList() }
+                            onDragCancel = { currentPoints = emptyList(); currentPressures = emptyList() }
                         )
                     }
             ) {
@@ -363,21 +379,24 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                 pagePanels.forEach { p ->
                     drawRect(Color(0xFF202024), Offset(p.left, p.top), androidx.compose.ui.geometry.Size(p.width, p.height), style = Stroke(width = 3.dp.toPx()))
                 }
-                (strokes + if (currentPoints.isNotEmpty()) listOf(StudioStroke(currentPoints, ink, if (tool == "ERASER") brushSize * 3f else brushSize, activeLayer, currentClip, tool == "ERASER")) else emptyList())
+                (strokes + if (currentPoints.isNotEmpty()) listOf(StudioStroke(currentPoints, ink, if (tool == "ERASER") brushSize * 3f else brushSize, activeLayer, currentClip, tool == "ERASER", currentPressures)) else emptyList())
                     .filter { it.layerId in visibleLayerIds || it.layerId == activeLayer }
                     .forEach { stroke ->
                         val layerOpacity = layers.firstOrNull { it.id == stroke.layerId }?.opacity ?: 1f
                         clipRect(stroke.clip.left, stroke.clip.top, stroke.clip.right, stroke.clip.bottom) {
-                            val path = Path().apply {
-                                if (stroke.points.isNotEmpty()) {
-                                    moveTo(stroke.points.first().x, stroke.points.first().y)
-                                    stroke.points.drop(1).forEach { lineTo(it.x, it.y) }
-                                }
-                            }
                             val strokeColor = if (stroke.eraser) Color.Transparent else stroke.color.copy(alpha = layerOpacity)
                             val strokeBlend = if (stroke.eraser) androidx.compose.ui.graphics.BlendMode.Clear else androidx.compose.ui.graphics.BlendMode.SrcOver
-                            drawPath(path, strokeColor, style = Stroke(stroke.width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = strokeBlend)
-                            if (stroke.points.size == 1) drawCircle(strokeColor, stroke.width.dp.toPx() / 2f, stroke.points.first(), blendMode = strokeBlend)
+                            if (stroke.points.size == 1) {
+                                val pressure = stroke.pressures.firstOrNull() ?: 1f
+                                val width = stroke.width * (0.35f + pressure * 0.9f)
+                                drawCircle(strokeColor, width.dp.toPx() / 2f, stroke.points.first(), blendMode = strokeBlend)
+                            } else {
+                                for (index in 1 until stroke.points.size) {
+                                    val pressure = ((stroke.pressures.getOrNull(index - 1) ?: 1f) + (stroke.pressures.getOrNull(index) ?: 1f)) / 2f
+                                    val width = stroke.width * (0.35f + pressure * 0.9f)
+                                    drawLine(strokeColor, stroke.points[index - 1], stroke.points[index], strokeWidth = width.dp.toPx(), cap = StrokeCap.Round, blendMode = strokeBlend)
+                                }
+                            }
                         }
                     }
             }
