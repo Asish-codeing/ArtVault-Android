@@ -80,8 +80,14 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
         }
     }
 
-    LaunchedEffect(selectedId) {
+    LaunchedEffect(selectedId, selectedChannel) {
         val teamId = selectedId ?: return@LaunchedEffect
+        // Load the newly selected channel immediately, then keep a polling fallback.
+        try {
+            messages = ApiClient.api.teamMessages(teamId, selectedChannel)
+        } catch (_: Exception) {
+            // Keep the last visible messages during temporary network interruptions.
+        }
         while (true) {
             delay(4_000)
             try {
