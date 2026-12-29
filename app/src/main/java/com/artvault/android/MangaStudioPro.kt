@@ -118,7 +118,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
         layout = 99
         status = "Panel split added. New strokes are clipped to their selected frame."
     }
-    val panels = if (layout == 99) customPanels.map { Rect(it.left * canvasSize.width, it.top * canvasSize.height, it.right * canvasSize.width, it.bottom * canvasSize.height) } else panelRects(canvasSize.width.toFloat(), canvasSize.height.toFloat())
+    val panels = if (layout == 99) customPanels.map { Rect(it.left * canvasSize.width.toFloat(), it.top * canvasSize.height.toFloat(), it.right * canvasSize.width.toFloat(), it.bottom * canvasSize.height.toFloat()) } else panelRects(canvasSize.width.toFloat(), canvasSize.height.toFloat())
     val visibleLayerIds = layers.filter { it.visible }.map { it.id }.toSet()
 
     fun savePage() {
