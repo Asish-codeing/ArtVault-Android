@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artvault.android.data.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -50,6 +51,21 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
         finally{busy=false}
     } }
     LaunchedEffect(Unit){refresh()}
+
+    // Near-live message sync using the existing authenticated team-message endpoint.
+    // This keeps the chat fresh without introducing a new socket dependency.
+    LaunchedEffect(selectedId) {
+        val teamId = selectedId ?: return@LaunchedEffect
+        while (true) {
+            delay(4_000)
+            try {
+                val latest = ApiClient.api.teamMessages(teamId)
+                if (selectedId == teamId && latest != messages) messages = latest
+            } catch (_: Exception) {
+                // Keep the last visible messages during temporary network interruptions.
+            }
+        }
+    }
 
     Column(Modifier.fillMaxWidth().padding(bottom=20.dp)) {
         Text("TEAM COMMAND",color=Color(0xFFC9B6E8),fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp)
