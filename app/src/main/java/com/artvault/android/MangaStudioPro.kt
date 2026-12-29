@@ -29,6 +29,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -56,7 +58,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import kotlin.math.max
 
-private data class StudioLayer(val id: Int, val name: String, val visible: Boolean = true, val opacity: Float = 1f)
+private data class StudioLayer(val id: Int, val name: String, val visible: Boolean = true, val opacity: Float = 1f, val locked: Boolean = false)
 private data class StudioStroke(val points: List<Offset>, val color: Color, val width: Float, val layerId: Int, val clip: Rect, val eraser: Boolean = false)
 
 @Composable
@@ -103,6 +105,26 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
         activeLayer = layer.id
         nextLayerId++
         status = "New editable layer added."
+    }
+    fun moveLayer(layerId: Int, direction: Int) {
+        val from = layers.indexOfFirst { it.id == layerId }
+        val to = from + direction
+        if (from < 0 || to !in layers.indices) return
+        val reordered = layers.toMutableList()
+        val moved = reordered.removeAt(from)
+        reordered.add(to, moved)
+        layers = reordered
+    }
+    fun deleteLayer(layerId: Int) {
+        if (layers.size <= 1) {
+            status = "Keep at least one layer in your page."
+            return
+        }
+        layers = layers.filterNot { it.id == layerId }
+        strokes = strokes.filterNot { it.layerId == layerId }
+        redo = redo.filterNot { it.layerId == layerId }
+        if (activeLayer == layerId) activeLayer = layers.first().id
+        status = "Layer and its strokes deleted."
     }
     fun splitPanels() {
         val existing = if (layout == 99 && customPanels.isNotEmpty()) customPanels.map { Rect(it.left * 1000f, it.top * 1400f, it.right * 1000f, it.bottom * 1400f) } else panelRects(1000f, 1400f)
@@ -250,13 +272,40 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                     Text("LAYER STACK", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     OutlinedButton(onClick = { addLayer() }) { Text("+ LAYER") }
                 }
-                layers.forEach { layer ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(onClick = { activeLayer = layer.id }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (activeLayer == layer.id) violet else Color(0xFF303038))) { Text(layer.name, fontSize = 10.sp) }
-                        OutlinedButton(onClick = { layers = layers.map { if (it.id == layer.id) it.copy(visible = !it.visible) else it } }) { Text(if (layer.visible) "SHOW" else "HIDE", fontSize = 9.sp) }
+                layers.forEachIndexed { index, layer ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Button(onClick = { activeLayer = layer.id }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (activeLayer == layer.id) violet else Color(0xFF303038))) {
+                            Text("${if (layer.locked) "LOCKED · " else ""}${layer.name}", fontSize = 10.sp)
+                        }
+                        OutlinedButton(onClick = { layers = layers.map { if (it.id == layer.id) it.copy(visible = !it.visible) else it } }) { Text(if (layer.visible) "HIDE" else "SHOW", fontSize = 8.sp) }
+                        OutlinedButton(onClick = { layers = layers.map { if (it.id == layer.id) it.copy(locked = !it.locked) else it } }) { Text(if (layer.locked) "UNLOCK" else "LOCK", fontSize = 8.sp) }
+                    }
+                    if (activeLayer == layer.id) {
+                        TextField(
+                            value = layer.name,
+                            onValueChange = { value -> layers = layers.map { if (it.id == layer.id) it.copy(name = value.take(28)) else it } },
+                            label = { Text("Layer name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color(0xFF292930),
+                                unfocusedContainerColor = Color(0xFF292930),
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedLabelColor = violet,
+                                unfocusedLabelColor = muted
+                            )
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            OutlinedButton(onClick = { moveLayer(layer.id, -1) }, enabled = index > 0, modifier = Modifier.weight(1f)) { Text("MOVE UP") }
+                            OutlinedButton(onClick = { moveLayer(layer.id, 1) }, enabled = index < layers.lastIndex, modifier = Modifier.weight(1f)) { Text("MOVE DOWN") }
+                            OutlinedButton(onClick = { deleteLayer(layer.id) }, enabled = layers.size > 1, modifier = Modifier.weight(1f)) { Text("DELETE") }
+                        }
+                        Text("Opacity · ${(layer.opacity * 100).toInt()}%", color = muted, fontSize = 11.sp)
+                        Slider(value = layer.opacity, onValueChange = { value -> layers = layers.map { if (it.id == layer.id) it.copy(opacity = value) else it } }, valueRange = 0f..1f)
                     }
                 }
-                Text("Active layer: ${layers.firstOrNull { it.id == activeLayer }?.name ?: "Ink"}", color = muted, fontSize = 11.sp)
+                Text("Select a layer to rename, reorder, lock, delete or adjust opacity.", color = muted, fontSize = 11.sp)
             }
         }
 
@@ -283,12 +332,17 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                     .clip(RoundedCornerShape(10.dp))
                     .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = panX; translationY = panY }
                     .onSizeChanged { canvasSize = it }
-                    .pointerInput(tool, activeLayer, zoom, layout, panels) {
+                    .pointerInput(tool, activeLayer, zoom, layout, panels, layers) {
                         detectDragGestures(
                             onDragStart = { position ->
+                                if (layers.firstOrNull { it.id == activeLayer }?.locked == true) {
+                                    status = "This layer is locked. Unlock it before drawing."
+                                    currentPoints = emptyList()
+                                } else {
                                 val selected = panels.firstOrNull { it.contains(position) } ?: Rect(0f, 0f, size.width.toFloat(), size.height.toFloat())
                                 currentClip = selected
                                 currentPoints = listOf(position)
+                                }
                             },
                             onDrag = { change, _ -> change.consume(); currentPoints = currentPoints + change.position },
                             onDragEnd = {
