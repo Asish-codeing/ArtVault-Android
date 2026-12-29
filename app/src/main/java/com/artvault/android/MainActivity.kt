@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material3.Slider
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -295,7 +296,7 @@ private fun ArtVaultApp() {
             ArtVaultUpdateChecker()
             AnimatedContent(
                 targetState = screen,
-                transitionSpec = { fadeIn(tween(280)) togetherWith fadeOut(tween(180)) },
+                transitionSpec = { fadeIn(tween(350, easing = CubicBezierEasing(0.25f, 1f, 0.5f, 1f))) togetherWith fadeOut(tween(250)) },
                 label = "artvault-screen-transition"
             ) { targetScreen ->
             when (targetScreen) {
@@ -1374,7 +1375,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     var selected by remember { mutableStateOf("Home") }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var workspaceExpanded by remember { mutableStateOf(false) }
-    val workspaceShift by animateDpAsState(targetValue = if (workspaceExpanded) 30.dp else 0.dp, animationSpec = tween(520), label = "workspace-scroll-shift")
+    val workspaceShift by animateDpAsState(targetValue = if (workspaceExpanded) 30.dp else 0.dp, animationSpec = tween(350, easing = CubicBezierEasing(0.25f, 1f, 0.5f, 1f)), label = "workspace-scroll-shift")
     var drawings by remember { mutableStateOf<List<Drawing>>(emptyList()) }
     var likeStates by remember { mutableStateOf<Map<Long, LikeStatus>>(emptyMap()) }
     var likingDrawings by remember { mutableStateOf<Set<Long>>(emptySet()) }
