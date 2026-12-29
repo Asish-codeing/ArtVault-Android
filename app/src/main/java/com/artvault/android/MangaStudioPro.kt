@@ -1,5 +1,12 @@
 package com.artvault.android
 
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.graphics.Paint as NativePaint
+import android.graphics.Path as NativePath
+import android.os.Build
+import android.provider.MediaStore
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,6 +52,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import kotlin.math.max
 
 private data class StudioLayer(val id: Int, val name: String, val visible: Boolean = true, val opacity: Float = 1f)
@@ -52,6 +61,7 @@ private data class StudioStroke(val points: List<Offset>, val color: Color, val 
 
 @Composable
 internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
+    val context = LocalContext.current
     val ink = Color(0xFF151519)
     val panel = Color(0xFF1B1B20)
     val violet = Color(0xFF8B5CF6)
@@ -110,6 +120,85 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
     }
     val panels = if (layout == 99) customPanels.map { Rect(it.left * canvasSize.width, it.top * canvasSize.height, it.right * canvasSize.width, it.bottom * canvasSize.height) } else panelRects(canvasSize.width.toFloat(), canvasSize.height.toFloat())
     val visibleLayerIds = layers.filter { it.visible }.map { it.id }.toSet()
+
+    fun savePage() {
+        if (canvasSize.width <= 0 || canvasSize.height <= 0) {
+            status = "Canvas is still loading."
+            return
+        }
+        if (strokes.isEmpty()) {
+            status = "Draw something before saving."
+            return
+        }
+        try {
+            val outWidth = 1600
+            val outHeight = (outWidth.toFloat() * canvasSize.height / canvasSize.width).toInt().coerceAtLeast(1800)
+            val bitmap = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
+            try {
+                val native = android.graphics.Canvas(bitmap)
+                native.drawColor(android.graphics.Color.WHITE)
+                native.save()
+                native.scale(outWidth.toFloat() / canvasSize.width, outHeight.toFloat() / canvasSize.height)
+                panels.forEach { frame ->
+                    val framePaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.rgb(32, 32, 36)
+                        style = NativePaint.Style.STROKE
+                        strokeWidth = 3f
+                    }
+                    native.drawRect(frame.left, frame.top, frame.right, frame.bottom, framePaint)
+                }
+                strokes.filter { it.layerId in visibleLayerIds }.forEach { stroke ->
+                    native.save()
+                    native.clipRect(stroke.clip.left, stroke.clip.top, stroke.clip.right, stroke.clip.bottom)
+                    val opacity = layers.firstOrNull { it.id == stroke.layerId }?.opacity ?: 1f
+                    val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+                        color = stroke.color.copy(alpha = opacity).toArgb()
+                        style = NativePaint.Style.STROKE
+                        strokeWidth = stroke.width * context.resources.displayMetrics.density
+                        strokeCap = NativePaint.Cap.ROUND
+                        strokeJoin = NativePaint.Join.ROUND
+                    }
+                    val path = NativePath()
+                    if (stroke.points.isNotEmpty()) {
+                        path.moveTo(stroke.points.first().x, stroke.points.first().y)
+                        stroke.points.drop(1).forEach { path.lineTo(it.x, it.y) }
+                    }
+                    native.drawPath(path, paint)
+                    if (stroke.points.size == 1) native.drawCircle(stroke.points.first().x, stroke.points.first().y, paint.strokeWidth / 2f, paint)
+                    native.restore()
+                }
+                native.restore()
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "ArtVault-Manga-${System.currentTimeMillis()}.png")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ArtVault")
+                        put(MediaStore.Images.Media.IS_PENDING, 1)
+                    }
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("Could not create the gallery image.")
+                try {
+                    resolver.openOutputStream(uri)?.use { stream ->
+                        if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) throw IllegalStateException("PNG export failed.")
+                    } ?: throw IllegalStateException("Could not open the gallery image.")
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+                    }
+                    status = "Saved to Pictures/ArtVault."
+                    onSaved()
+                } catch (error: Exception) {
+                    resolver.delete(uri, null, null)
+                    throw error
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        } catch (error: Exception) {
+            status = error.message ?: "Could not save the manga page."
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -234,6 +323,9 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                         }
                     }
             }
+        }
+        Button(onClick = { savePage() }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = violet)) {
+            Text("SAVE PAGE TO GALLERY")
         }
         Text(status, color = muted, fontSize = 11.sp)
         Text("Phase 1 core: live inking, erasing, undo/redo, editable layers, panel templates and panel clipping. Export and additional effects are scheduled for later phases.", color = muted, fontSize = 11.sp)
