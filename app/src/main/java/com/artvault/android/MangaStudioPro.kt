@@ -199,8 +199,9 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
         try {
             val outputWidth = 1600
             val outputHeight = (outputWidth.toFloat() * canvasSize.height / canvasSize.width).toInt().coerceIn(1800, 6000)
-            bitmap = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888)
-            val nativeCanvas = android.graphics.Canvas(bitmap)
+            val outputBitmap = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888)
+            bitmap = outputBitmap
+            val nativeCanvas = android.graphics.Canvas(outputBitmap)
             nativeCanvas.drawColor(android.graphics.Color.WHITE)
             val scale = outputWidth.toFloat() / canvasSize.width.toFloat()
             nativeCanvas.save()
@@ -246,7 +247,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
             savedUri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 ?: error("Could not create the gallery image.")
             context.contentResolver.openOutputStream(savedUri!!)?.use { stream ->
-                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) { "PNG export failed." }
+                check(outputBitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) { "PNG export failed." }
             } ?: error("Could not open the gallery image.")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 context.contentResolver.update(savedUri!!, ContentValues().apply {
