@@ -72,6 +72,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
     var layout by remember { mutableStateOf(0) }
     var splitVertical by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf("Choose a tool and start inking your page.") }
+    var customPanels by remember { mutableStateOf<List<Rect>>(emptyList()) }
 
     fun panelRects(w: Float, h: Float): List<Rect> = when (layout) {
         1 -> listOf(Rect(0f, 0f, w, h))
@@ -94,7 +95,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
         status = "New editable layer added."
     }
     fun splitPanels() {
-        val existing = panelRects(1000f, 1400f)
+        val existing = if (layout == 99 && customPanels.isNotEmpty()) customPanels.map { Rect(it.left * 1000f, it.top * 1400f, it.right * 1000f, it.bottom * 1400f) } else panelRects(1000f, 1400f)
         if (existing.size >= 8) { status = "Panel limit reached. Remove or combine panels before adding more."; return }
         val selected = existing.last()
         val extra = if (splitVertical) {
@@ -240,4 +241,3 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
     }
 }
 
-private var customPanels: List<Rect> = emptyList()
