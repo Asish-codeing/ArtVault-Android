@@ -397,6 +397,7 @@ object ApiClient {
             .writeTimeout(30, TimeUnit.SECONDS)
             .callTimeout(150, TimeUnit.SECONDS)
             .build()
+        httpClient = client
 
         apiInstance = Retrofit.Builder()
             .baseUrl(BASE_URL)
@@ -404,6 +405,20 @@ object ApiClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ArtVaultApi::class.java)
+    }
+
+    fun observeTeamMessages(teamId: Long, channel: String, onChange: () -> Unit): EventSource {
+        check(::httpClient.isInitialized) { "ApiClient must be initialized before observing team messages." }
+        val request = Request.Builder()
+            .url("${BASE_URL}api/teams/${teamId}/messages/events?channel=${channel}")
+            .get()
+            .build()
+        val streamingClient = httpClient.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).build()
+        return EventSources.createFactory(streamingClient).newEventSource(request, object : EventSourceListener() {
+            override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
+                if (type == "team-chat") onChange()
+            }
+        })
     }
 
     val api: ArtVaultApi
