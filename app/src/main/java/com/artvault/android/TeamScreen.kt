@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -19,6 +23,7 @@ import java.io.IOException
 @Composable
 internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, onNotice: (String) -> Unit) {
     val scope=rememberCoroutineScope()
+    val context=LocalContext.current
     var teams by remember { mutableStateOf<List<TeamItem>>(emptyList()) }
     var invites by remember { mutableStateOf<List<TeamInvitationItem>>(emptyList()) }
     var eligibleUsers by remember { mutableStateOf<List<TeamEligibleUser>>(emptyList()) }
@@ -185,6 +190,19 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                 canSend = canSendTeamMessage,
                 onSend = { body ->
                     ApiClient.api.sendTeamMessage(selected.id, TeamMessageRequest(body, selectedChannel))
+                    messages = ApiClient.api.teamMessages(selected.id, selectedChannel)
+                },
+                onUploadAttachment = { uri, caption ->
+                    val resolver = context.contentResolver
+                    val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("Cannot read selected image.")
+                    val mime = resolver.getType(uri) ?: "image/jpeg"
+                    val fileBody = bytes.toRequestBody(mime.toMediaTypeOrNull())
+                    val part = MultipartBody.Part.createFormData("file", "team-artwork", fileBody)
+                    ApiClient.api.uploadTeamMessageAttachment(
+                        selected.id, part,
+                        selectedChannel.toRequestBody("text/plain".toMediaTypeOrNull()),
+                        caption.toRequestBody("text/plain".toMediaTypeOrNull())
+                    )
                     messages = ApiClient.api.teamMessages(selected.id, selectedChannel)
                 },
                 onToggleReaction = { messageId, emoji ->
