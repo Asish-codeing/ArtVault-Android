@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material3.Slider
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -137,17 +138,17 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 import java.io.IOException
 
-private val Ink = Color(0xFF070709)
-private val Panel = Color(0xFF151519)
-private val Violet = Color(0xFF9B7BCE)
-private val Gold = Color(0xFFF0EDF5)
-private val HomeCyan = Color(0xFFD8D4DF)
-private val ExploreBlue = Color(0xFFBDB7C8)
-private val GalleryAmber = Color(0xFFA9A2B4)
-private val TaskGreen = Color(0xFFC4BECF)
-private val StudioPink = Color(0xFFB9A1E0)
-private val ProfileLilac = Color(0xFFD0C2E8)
-private val Muted = Color(0xFFA8A4AE)
+private val Ink = Color(0xFF08080C)
+private val Panel = Color(0xFF14141E)
+private val CyberCyan = Color(0xFF00F0FF)
+private val Gold = Color(0xFFF4F4F5)
+private val HomeCyan = Color(0xFF00F0FF)
+private val ExploreCyan = Color(0xFF00F0FF)
+private val GalleryAmber = Color(0xFFFF5E3A)
+private val ChallengeAmber = Color(0xFFFF5E3A)
+private val StudioNeutral = Color(0xFF9999A2)
+private val ProfileHighlight = Color(0xFF00F0FF)
+private val Muted = Color(0xFF9999A2)
 
 private data class MangaStroke(
     val points: List<Offset>,
@@ -215,7 +216,7 @@ class MainActivity : ComponentActivity() {
         ApiClient.initialize(applicationContext)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
-                primary = Violet,
+                primary = CyberCyan,
                 secondary = Gold,
                 background = Ink,
                 surface = Panel,
@@ -284,7 +285,7 @@ private fun ArtVaultApp() {
                 )
                 Text("ART VAULT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
                 Spacer(Modifier.height(18.dp))
-                CircularProgressIndicator(color = Violet, strokeWidth = 2.dp)
+                CircularProgressIndicator(color = CyberCyan, strokeWidth = 2.dp)
                 Spacer(Modifier.height(12.dp))
                 Text("PREPARING YOUR CREATIVE WORLD", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
             }
@@ -295,7 +296,7 @@ private fun ArtVaultApp() {
             ArtVaultUpdateChecker()
             AnimatedContent(
                 targetState = screen,
-                transitionSpec = { fadeIn(tween(280)) togetherWith fadeOut(tween(180)) },
+                transitionSpec = { fadeIn(tween(350, easing = CubicBezierEasing(0.25f, 1f, 0.5f, 1f))) togetherWith fadeOut(tween(250)) },
                 label = "artvault-screen-transition"
             ) { targetScreen ->
             when (targetScreen) {
@@ -342,7 +343,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
         label = "smoke-rise"
     )
     Canvas(modifier = modifier) {
-        drawRect(Color(0xFF070709))
+        drawRect(Color(0xFF08080C))
         val w = size.width
         val h = size.height
         val puffs = listOf(
@@ -364,7 +365,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0x664C3A70),
+                        Color(0x6600F0FF),
                         Color(0x353B3150),
                         Color(0x162A2438),
                         Color.Transparent
@@ -377,7 +378,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x244B3A70), Color(0x18372B50), Color.Transparent),
+                    colors = listOf(Color(0x2400F0FF), Color(0x1800F0FF), Color.Transparent),
                     center = Offset(cx - radius * 0.18f, cy - radius * 0.22f),
                     radius = radius * 0.62f
                 ),
@@ -387,7 +388,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             // Offset shadow and highlight layers create a deeper, rolling smoke volume.
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x28433260), Color(0x12251D35), Color.Transparent),
+                    colors = listOf(Color(0x2800F0FF), Color(0x1200F0FF), Color.Transparent),
                     center = Offset(cx + radius * 0.16f, cy + radius * 0.18f),
                     radius = radius * 0.78f
                 ),
@@ -396,7 +397,7 @@ private fun SmokeBackdrop(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x1E8064B8), Color.Transparent),
+                    colors = listOf(Color(0x1E00F0FF), Color.Transparent),
                     center = Offset(cx - radius * 0.28f, cy - radius * 0.30f),
                     radius = radius * 0.30f
                 ),
@@ -441,17 +442,17 @@ private fun WelcomeScreen(notice: String, onLogin: () -> Unit, onRegister: () ->
             scaleY = logoPulse
             shadowElevation = 18.dp.toPx()
         })
-        Text("ART VAULT", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, color = Color(0xFFE4D9F5))
+        Text("ART VAULT", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, color = Color(0xFFB8F7FF))
         Text("YOUR ART. YOUR WORLD.", color = Gold, fontSize = 12.sp, letterSpacing = 2.sp)
         Spacer(Modifier.height(28.dp))
-        Card(modifier = Modifier.shadow(24.dp, RoundedCornerShape(28.dp)).border(1.dp, Violet.copy(alpha = 0.38f), RoundedCornerShape(28.dp)), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Card(modifier = Modifier.shadow(24.dp, RoundedCornerShape(28.dp)).border(1.dp, CyberCyan.copy(alpha = 0.38f), RoundedCornerShape(28.dp)), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
             Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Create beyond limits", fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
                 Text("Discover artists, share your drawings and build your manga journey with the ArtVault community.",
                     color = Muted, lineHeight = 23.sp)
                 Spacer(Modifier.height(24.dp))
-                Button(onClick = onRegister, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                Button(onClick = onRegister, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)) {
                     Text("CREATE ACCOUNT")
                 }
                 Spacer(Modifier.height(10.dp))
@@ -519,7 +520,7 @@ private fun AuthScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(16.dp))
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17243A)), modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1C28)), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("REGISTRATION FEE · ₹20", color = Gold, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
@@ -547,7 +548,7 @@ private fun AuthScreen(
                                 }
                             },
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Violet)
+                            colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
                         ) { Text("PAY ₹20 NOW") }
                     }
                     Text("After paying, enter the UPI transaction/reference ID below. Your account is created only after an administrator verifies the payment.", color = Color(0xFFFFC078), fontSize = 12.sp)
@@ -610,7 +611,7 @@ private fun AuthScreen(
             },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Violet)
+            colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
         ) {
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.width(20.dp).height(20.dp), color = Color.White)
@@ -633,7 +634,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     var activePoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var tool by remember { mutableStateOf("PEN") }
-    var brushColor by remember { mutableStateOf(Color(0xFF17131F)) }
+    var brushColor by remember { mutableStateOf(Color(0xFF171717)) }
     var brushSize by remember { mutableStateOf(2.8f) }
     var pencilPreset by remember { mutableStateOf("HB") }
     var stabilizerStrength by remember { mutableStateOf(0.35f) }
@@ -699,7 +700,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
             } catch (_: Exception) { null }
         }
     }
-    val palette = listOf(Color(0xFF17131F), Color(0xFFEF4444), Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFF9333EA), Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF6B7280))
+    val palette = listOf(Color(0xFF171717), Color(0xFFEF4444), Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFF00F0FF), Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF6B7280))
 
     fun runAi() {
         if (aiPrompt.isBlank()) { aiMessage = "Describe what you want the AI to create."; return }
@@ -826,9 +827,9 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("MANGA STUDIO", color = StudioPink, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text("MANGA STUDIO", color = StudioNeutral, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text("A creator's desk: build panels, ink your scene and give characters a voice.", color = Muted, fontSize = 13.sp)
-        Card(modifier = Modifier.fillMaxWidth().border(1.dp, Gold.copy(alpha = 0.35f), RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111E32))) {
+        Card(modifier = Modifier.fillMaxWidth().border(1.dp, Gold.copy(alpha = 0.35f), RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1C28))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("✦ AI MANGA STUDIO", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Sketch-to-anime · Character creator · Manga assistant · AI colouring", color = Muted, fontSize = 12.sp)
@@ -836,7 +837,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                     listOf("SKETCH_TO_ANIME" to "SKETCH → ANIME", "CHARACTER_CREATOR" to "CHARACTER", "MANGA_ASSISTANT" to "STORY ASSISTANT", "AI_COLORING" to "AI COLOURING").chunked(2).forEach { group ->
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                             group.forEach { (key, label) ->
-                                if (aiMode == key) Button(onClick = { aiMode = key }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(label, fontSize = 9.sp) }
+                                if (aiMode == key) Button(onClick = { aiMode = key }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)) { Text(label, fontSize = 9.sp) }
                                 else OutlinedButton(onClick = { aiMode = key }, modifier = Modifier.weight(1f)) { Text(label, fontSize = 9.sp) }
                             }
                         }
@@ -858,7 +859,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                     }) },
                     minLines = 2, modifier = Modifier.fillMaxWidth()
                 )
-                Button(onClick = { runAi() }, enabled = !aiBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                Button(onClick = { runAi() }, enabled = !aiBusy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)) {
                     if (aiBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White) else Text("GENERATE WITH AI")
                 }
                 Text(aiMessage, color = Muted, fontSize = 11.sp)
@@ -866,7 +867,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                     Image(bitmap = aiOutputBitmap!!.asImageBitmap(), contentDescription = "Generated ArtVault AI artwork", modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit)
                 }
                 if (aiText.isNotBlank()) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1424)), modifier = Modifier.fillMaxWidth()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF14141E)), modifier = Modifier.fillMaxWidth()) {
                         Text(aiText, color = Color.White, modifier = Modifier.padding(12.dp), fontSize = 13.sp)
                     }
                 }
@@ -878,7 +879,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
                     group.forEach { layout ->
                         val label = when (layout) { 1 -> "ONE"; 2 -> "STACK"; 3 -> "HERO"; 4 -> "GRID"; 5 -> "DUO"; else -> "STRIPS" }
-                        if (pageLayout == layout) Button(onClick = { pageLayout = layout }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(label, fontSize = 10.sp) }
+                        if (pageLayout == layout) Button(onClick = { pageLayout = layout }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)) { Text(label, fontSize = 10.sp) }
                         else OutlinedButton(onClick = { pageLayout = layout }, modifier = Modifier.weight(1f)) { Text(label, fontSize = 10.sp) }
                     }
                 }
@@ -907,7 +908,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
             OutlinedButton(onClick = { showGrid = !showGrid }, modifier = Modifier.weight(1f)) { Text(if (showGrid) "HIDE GRID" else "SHOW GRID") }
         }
         Text(if (expandedSheet) "Large drawing sheet · more room for detailed linework" else "Standard sheet · enlarge it whenever you need more room", color = Muted, fontSize = 11.sp)
-        Card(modifier = Modifier.fillMaxWidth().border(1.dp, Violet.copy(alpha = 0.45f), RoundedCornerShape(12.dp)), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Card(modifier = Modifier.fillMaxWidth().border(1.dp, CyberCyan.copy(alpha = 0.45f), RoundedCornerShape(12.dp)), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Canvas(modifier = Modifier.fillMaxWidth().height(if (expandedSheet) 680.dp else 440.dp).background(Color.White).graphicsLayer { scaleX = canvasZoom; scaleY = canvasZoom; translationX = canvasPanX; translationY = canvasPanY }.onSizeChanged { canvasSize = it }.pointerInput(tool, brushColor, brushSize, canvasZoom, canvasPanX, canvasPanY) {
                 detectDragGestures(
                     onDragStart = { position ->
@@ -998,7 +999,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
         Text("PRO TOOLKIT", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             listOf("PENCIL", "G-PEN", "BRUSH", "ERASER").forEach { name ->
-                if (tool == name) Button(onClick = { tool = name }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(name, fontSize = 9.sp) }
+                if (tool == name) Button(onClick = { tool = name }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)) { Text(name, fontSize = 9.sp) }
                 else OutlinedButton(onClick = {
                     tool = name
                     if (name == "G-PEN") brushSize = 2.2f
@@ -1020,7 +1021,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 group.forEach { (name, preset) ->
                     val selected = pencilPreset == name && tool == "PENCIL"
-                    if (selected) Button(onClick = { pencilPreset = name; brushColor = preset.first; brushSize = preset.second; tool = "PENCIL" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text(name, fontSize = 11.sp) }
+                    if (selected) Button(onClick = { pencilPreset = name; brushColor = preset.first; brushSize = preset.second; tool = "PENCIL" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)) { Text(name, fontSize = 11.sp) }
                     else OutlinedButton(onClick = { pencilPreset = name; brushColor = preset.first; brushSize = preset.second; tool = "PENCIL" }, modifier = Modifier.weight(1f)) { Text(name, fontSize = 11.sp) }
                 }
             }
@@ -1051,7 +1052,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
             }, modifier = Modifier.weight(1f), enabled = redoStrokes.isNotEmpty()) { Text("REDO") }
             OutlinedButton(onClick = { strokes = emptyList(); redoStrokes = emptyList(); bubbles = emptyList(); activePoints = emptyList(); message = "Page cleared." }, modifier = Modifier.weight(1f)) { Text("CLEAR") }
         }
-        Button(onClick = { saveArtwork() }, enabled = !saving, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+        Button(onClick = { saveArtwork() }, enabled = !saving, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)) {
             if (saving) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White) else Text("SAVE TO PHONE GALLERY · PNG")
         }
         Text(message, color = Muted, fontSize = 12.sp)
@@ -1098,10 +1099,10 @@ private fun TaskBoard(username: String) {
 
     Column {
         Spacer(Modifier.height(18.dp))
-        Text("TASKS & XP", color = TaskGreen, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text("TASKS & XP", color = ChallengeAmber, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Spacer(Modifier.height(8.dp))
         Card(
-            modifier = Modifier.fillMaxWidth().border(1.dp, TaskGreen.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
+            modifier = Modifier.fillMaxWidth().border(1.dp, ChallengeAmber.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
             colors = CardDefaults.cardColors(containerColor = Panel),
             shape = RoundedCornerShape(18.dp)
         ) {
@@ -1110,7 +1111,7 @@ private fun TaskBoard(username: String) {
                 Text("$weeklyXp XP", color = Gold, fontSize = 32.sp, fontWeight = FontWeight.Black)
                 Text("Lifetime EXP: $lifetimeXp XP", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text("${completed.size} of ${tasks.size} weekly challenges completed", color = Muted, fontSize = 12.sp)
-                Text("Weekly tasks reset every Monday. Lifetime EXP is never reset.", color = TaskGreen, fontSize = 11.sp)
+                Text("Weekly tasks reset every Monday. Lifetime EXP is never reset.", color = ChallengeAmber, fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -1132,7 +1133,7 @@ private fun TaskBoard(username: String) {
             val isDone = task.first in completed
             Card(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).border(
-                    1.dp, if (isDone) Gold.copy(alpha = 0.55f) else Violet.copy(alpha = 0.18f),
+                    1.dp, if (isDone) Gold.copy(alpha = 0.55f) else CyberCyan.copy(alpha = 0.18f),
                     RoundedCornerShape(14.dp)
                 ),
                 colors = CardDefaults.cardColors(containerColor = Panel),
@@ -1144,7 +1145,7 @@ private fun TaskBoard(username: String) {
                 ) {
                     Text(
                         if (isDone) "DONE" else "○",
-                        color = if (isDone) TaskGreen else Muted,
+                        color = if (isDone) ChallengeAmber else Muted,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1154,7 +1155,7 @@ private fun TaskBoard(username: String) {
                     }
                     Text(
                         if (busyTask == task.first) "AWARDING..." else if (isDone) "EARNED" else "+${xpRewards[task.first] ?: 0} XP",
-                        color = if (isDone) TaskGreen else Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp
+                        color = if (isDone) ChallengeAmber else Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp
                     )
                 }
             }
@@ -1346,7 +1347,7 @@ private fun AdminPremiumDashboard(
                     Text("Transaction reference: ${request.transactionId}", color = Gold, fontSize = 12.sp)
                     if (request.status.equals("PENDING", true)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { onApprove(request.id) }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("APPROVE") }
+                            Button(onClick = { onApprove(request.id) }, colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)) { Text("APPROVE") }
                             OutlinedButton(onClick = { onReject(request.id) }) { Text("REJECT") }
                         }
                     }
@@ -1374,7 +1375,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
     var selected by remember { mutableStateOf("Home") }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var workspaceExpanded by remember { mutableStateOf(false) }
-    val workspaceShift by animateDpAsState(targetValue = if (workspaceExpanded) 30.dp else 0.dp, animationSpec = tween(520), label = "workspace-scroll-shift")
+    val workspaceShift by animateDpAsState(targetValue = if (workspaceExpanded) 30.dp else 0.dp, animationSpec = tween(350, easing = CubicBezierEasing(0.25f, 1f, 0.5f, 1f)), label = "workspace-scroll-shift")
     var drawings by remember { mutableStateOf<List<Drawing>>(emptyList()) }
     var likeStates by remember { mutableStateOf<Map<Long, LikeStatus>>(emptyMap()) }
     var likingDrawings by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -1651,7 +1652,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                             Text("Explore artwork shared by the community and build your own gallery.", color = Muted)
                             Spacer(Modifier.height(16.dp))
                             Button(onClick = { selected = "Explore"; refreshArtwork() },
-                                colors = ButtonDefaults.buttonColors(containerColor = ExploreBlue)) { Text("EXPLORE ART") }
+                                colors = ButtonDefaults.buttonColors(containerColor = ExploreCyan)) { Text("EXPLORE ART") }
                         }
                     }
                     Spacer(Modifier.height(18.dp))
@@ -1664,7 +1665,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         Triple("Team Management", "Build and manage your team", "Teams")
                     ).forEachIndexed { index, item ->
                         val isStudio = item.third == "Studio"
-                        val workspaceAccent = when (item.third) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF9CCBFF); else -> StudioPink }
+                        val workspaceAccent = when (item.third) { "Explore" -> ExploreCyan; "Gallery" -> GalleryAmber; "Tasks" -> ChallengeAmber; "Teams" -> Color(0xFF00F0FF); else -> StudioNeutral }
                         val slideDown = if (workspaceExpanded && !isStudio) workspaceShift else 0.dp
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer {
@@ -1675,7 +1676,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                 cameraDistance = 22f * density
                             }.shadow(if (isStudio) 22.dp else 14.dp, RoundedCornerShape(16.dp))
                                 .border(if (isStudio) 2.dp else 1.dp, workspaceAccent.copy(alpha = if (isStudio) 0.85f else 0.48f), RoundedCornerShape(16.dp)),
-                            colors = CardDefaults.cardColors(containerColor = if (isStudio) Color(0xFF142B4A) else Panel),
+                            colors = CardDefaults.cardColors(containerColor = if (isStudio) Color(0xFF1C1C28) else Panel),
                             shape = RoundedCornerShape(16.dp),
                             onClick = {
                                 if (isStudio) workspaceExpanded = !workspaceExpanded
@@ -1697,7 +1698,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     Spacer(Modifier.height(18.dp))
                     Text(
                         if (selected == "Explore") "COMMUNITY ARTWORK" else "MY GALLERY",
-                        color = if (selected == "Explore") ExploreBlue else GalleryAmber,
+                        color = if (selected == "Explore") ExploreCyan else GalleryAmber,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp
                     )
@@ -1765,7 +1766,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                             },
                             enabled = !uploading,
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Violet)
+                            colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
                         ) {
                             if (uploading) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White)
                             else Text("PUBLISH ARTWORK")
@@ -1774,7 +1775,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     }
                     if (loading) {
                         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = Violet)
+                            CircularProgressIndicator(color = CyberCyan)
                         }
                     } else {
                         val visible = if (selected == "Gallery") {
@@ -1789,7 +1790,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         }
                         visible.forEach { drawing ->
                             Card(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer { rotationX = 0.8f; cameraDistance = 26f * density }.shadow(14.dp, RoundedCornerShape(18.dp)).border(1.dp, Violet.copy(alpha = 0.18f), RoundedCornerShape(18.dp)),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer { rotationX = 0.8f; cameraDistance = 26f * density }.shadow(14.dp, RoundedCornerShape(18.dp)).border(1.dp, CyberCyan.copy(alpha = 0.18f), RoundedCornerShape(18.dp)),
                                 colors = CardDefaults.cardColors(containerColor = Panel),
                                 shape = RoundedCornerShape(18.dp)
                             ) {
@@ -1888,7 +1889,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 }
                 "Profile" -> {
                     Spacer(Modifier.height(18.dp))
-                    Text("MY PROFILE", color = ProfileLilac, fontWeight = FontWeight.Bold)
+                    Text("MY PROFILE", color = ProfileHighlight, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Text("Username: $username", color = Muted)
                     Text("Account role: $role", color = Muted)
@@ -1897,7 +1898,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         Column(Modifier.padding(16.dp)) {
                             Text("ARTVAULT PREMIUM", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                             Spacer(Modifier.height(6.dp))
-                            Text("₹20 / year", color = Violet, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text("₹20 / year", color = CyberCyan, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Text(if (membershipStatus.active) "ACTIVE · Expires ${membershipStatus.expiresAt ?: "date unavailable"}" else "NOT ACTIVE · Payment verification required", color = if (membershipStatus.active) Color(0xFF9DDBB0) else Muted, fontSize = 12.sp)
                             Spacer(Modifier.height(8.dp))
                             Text("Includes Manga Studio, Artist Profile, Creator Cloud and Team Tools. Team Leader status is separate.", color = Muted, fontSize = 12.sp)
@@ -1920,7 +1921,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                             notice = "Membership request could not be submitted. Check your connection."
                                         } finally { membershipBusy = false }
                                     }
-                                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)) {
                                     Text(if (membershipBusy) "SUBMITTING..." else "REQUEST PREMIUM")
                                 }
                             }
@@ -1961,7 +1962,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                                     try { ApiClient.api.approvePayment(request.id); refreshPaymentRequests(); notice = "Membership approved and account created." }
                                                     catch (e: Exception) { notice = "Approval failed. Verify the payment before approving." }
                                                 }
-                                            }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("APPROVE") }
+                                            }, colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)) { Text("APPROVE") }
                                             OutlinedButton(onClick = {
                                                 scope.launch {
                                                     try { ApiClient.api.rejectPayment(request.id); refreshPaymentRequests() }
@@ -1991,7 +1992,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                                                         refreshMembership()
                                                     } catch (_: Exception) { notice = "Approval failed. Verify the payment before approving." }
                                                 }
-                                            }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("APPROVE") }
+                                            }, colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)) { Text("APPROVE") }
                                             OutlinedButton(onClick = {
                                                 scope.launch {
                                                     try { ApiClient.api.rejectMembershipRequest(request.id); refreshMembership(); notice = "Membership request rejected." }
@@ -2092,7 +2093,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
             onDismissRequest = { viewingDrawing = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF10090D)) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF08080C)) {
                 Column(Modifier.fillMaxSize().padding(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2126,7 +2127,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Violet)
+                        colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
                     ) { Text("COMMENTS") }
                 }
             }

@@ -6,6 +6,10 @@ import okhttp3.HttpUrl
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
+import okhttp3.Request
+import okhttp3.sse.EventSource
+import okhttp3.sse.EventSourceListener
+import okhttp3.sse.EventSources
 import java.util.concurrent.TimeUnit
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -141,8 +145,11 @@ data class TeamEnvelope(val team: TeamItem? = null)
 data class TeamRequest(val name: String, val description: String = "")
 data class TeamInvitationItem(val id: Long, val teamId: Long, val teamName: String, val invitedByUserId: Long, val status: String, val createdAt: String? = null)
 data class TeamInvitationResponse(val accept: Boolean)
-data class TeamMessageItem(val id: Long, val senderUserId: Long, val sender: String, val body: String, val createdAt: String? = null)
-data class TeamMessageRequest(val body: String)
+data class TeamReactionItem(val emoji: String, val count: Long, val reactedByMe: Boolean = false)
+data class TeamMessageItem(val id: Long, val senderUserId: Long, val sender: String, val body: String, val createdAt: String? = null, val channel: String = "general", val parentMessageId: Long? = null, val imageUrl: String? = null, val replyCount: Long = 0, val reactions: List<TeamReactionItem> = emptyList())
+data class TeamMessageRequest(val body: String, val channel: String = "general", val parentMessageId: Long? = null)
+data class TeamReactionRequest(val emoji: String)
+data class TeamReactionResponse(val messageId: Long, val reactions: List<TeamReactionItem> = emptyList())
 data class TeamMatchItem(val id: Long, val opponent: String, val result: String, val points: Int, val playedAt: String? = null)
 data class TeamMatchRequest(val opponent: String, val result: String, val points: Int = 0, val playedAt: String? = null)
 data class TeamActivityItem(val id: Long, val actorUserId: Long, val actor: String, val action: String, val details: String = "", val createdAt: String? = null)
@@ -266,9 +273,20 @@ interface ArtVaultApi {
     @DELETE("api/teams/{teamId}")
     suspend fun deleteTeam(@Path("teamId") teamId: Long): MessageResponse
     @GET("api/teams/{teamId}/messages")
-    suspend fun teamMessages(@Path("teamId") teamId: Long): List<TeamMessageItem>
+    suspend fun teamMessages(@Path("teamId") teamId: Long, @Query("channel") channel: String = "general", @Query("parentId") parentId: Long? = null): List<TeamMessageItem>
     @POST("api/teams/{teamId}/messages")
     suspend fun sendTeamMessage(@Path("teamId") teamId: Long, @Body request: TeamMessageRequest): TeamMessageItem
+    @POST("api/teams/{teamId}/messages/{messageId}/reactions")
+    suspend fun toggleTeamMessageReaction(@Path("teamId") teamId: Long, @Path("messageId") messageId: Long, @Body request: TeamReactionRequest): TeamReactionResponse
+    @Multipart
+    @POST("api/teams/{teamId}/messages/attachment")
+    suspend fun uploadTeamMessageAttachment(
+        @Path("teamId") teamId: Long,
+        @Part file: MultipartBody.Part,
+        @Part("channel") channel: RequestBody,
+        @Part("caption") caption: RequestBody,
+        @Part("parentMessageId") parentMessageId: RequestBody? = null
+    ): TeamMessageItem
     @GET("api/teams/{teamId}/matches")
     suspend fun teamMatches(@Path("teamId") teamId: Long): List<TeamMatchItem>
     @POST("api/teams/{teamId}/matches")
@@ -370,6 +388,7 @@ private class PersistentCookieJar(context: Context) : CookieJar {
 object ApiClient {
     private lateinit var cookieJar: PersistentCookieJar
     private lateinit var apiInstance: ArtVaultApi
+    private lateinit var httpClient: OkHttpClient
 
     fun initialize(context: Context) {
         if (::apiInstance.isInitialized) return
@@ -382,6 +401,7 @@ object ApiClient {
             .writeTimeout(30, TimeUnit.SECONDS)
             .callTimeout(150, TimeUnit.SECONDS)
             .build()
+        httpClient = client
 
         apiInstance = Retrofit.Builder()
             .baseUrl(BASE_URL)
@@ -389,6 +409,20 @@ object ApiClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ArtVaultApi::class.java)
+    }
+
+    fun observeTeamMessages(teamId: Long, channel: String, onChange: () -> Unit): EventSource {
+        check(::httpClient.isInitialized) { "ApiClient must be initialized before observing team messages." }
+        val request = Request.Builder()
+            .url("${BASE_URL}api/teams/${teamId}/messages/events?channel=${channel}")
+            .get()
+            .build()
+        val streamingClient = httpClient.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).build()
+        return EventSources.createFactory(streamingClient).newEventSource(request, object : EventSourceListener() {
+            override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
+                if (type == "team-chat") onChange()
+            }
+        })
     }
 
     val api: ArtVaultApi

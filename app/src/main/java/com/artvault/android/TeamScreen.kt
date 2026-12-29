@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -12,12 +16,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artvault.android.data.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import retrofit2.HttpException
 import java.io.IOException
 
 @Composable
 internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, onNotice: (String) -> Unit) {
     val scope=rememberCoroutineScope()
+    val context=LocalContext.current
     var teams by remember { mutableStateOf<List<TeamItem>>(emptyList()) }
     var invites by remember { mutableStateOf<List<TeamInvitationItem>>(emptyList()) }
     var eligibleUsers by remember { mutableStateOf<List<TeamEligibleUser>>(emptyList()) }
@@ -27,6 +33,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
     var matches by remember { mutableStateOf<List<TeamMatchItem>>(emptyList()) }
     var logs by remember { mutableStateOf<List<TeamActivityItem>>(emptyList()) }
     var selectedId by remember { mutableStateOf<Long?>(null) }
+    var selectedChannel by remember(selectedId) { mutableStateOf("general") }
     var name by remember { mutableStateOf("") }; var description by remember { mutableStateOf("") }
     var inviteId by remember { mutableStateOf("") }; var chat by remember { mutableStateOf("") }
     var opponent by remember { mutableStateOf("") }; var result by remember { mutableStateOf("WIN") }
@@ -44,22 +51,63 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
             val activeTeam=teams.firstOrNull{it.id==id}
             if(id!=null && (admin || activeTeam?.leader.equals(username,true))) eligibleUsers=ApiClient.api.eligibleTeamUsers(id)
             else eligibleUsers=emptyList()
-            if(id!=null){messages=try{ApiClient.api.teamMessages(id)}catch(e:Exception){emptyList()};matches=ApiClient.api.teamMatches(id);logs=ApiClient.api.teamActivity(id)}
+            if(id!=null){messages=try{ApiClient.api.teamMessages(id, selectedChannel)}catch(e:Exception){emptyList()};matches=ApiClient.api.teamMatches(id);logs=ApiClient.api.teamActivity(id)}
             else {messages=emptyList();matches=emptyList();logs=emptyList()}
         } catch(e:Exception){onNotice("Team data could not be loaded. Check your connection and session.")}
         finally{busy=false}
     } }
     LaunchedEffect(Unit){refresh()}
 
+    // SSE provides near-live updates; periodic polling remains as a fallback.
+    DisposableEffect(selectedId, selectedChannel) {
+        val teamId = selectedId
+        if (teamId == null) {
+            onDispose { }
+        } else {
+            val stream = ApiClient.observeTeamMessages(teamId, selectedChannel) {
+                scope.launch {
+                    delay(250)
+                    if (selectedId == teamId) {
+                        try {
+                            messages = ApiClient.api.teamMessages(teamId, selectedChannel)
+                        } catch (_: Exception) {
+                            // Keep the last visible messages during temporary network interruptions.
+                        }
+                    }
+                }
+            }
+            onDispose { stream.cancel() }
+        }
+    }
+
+    LaunchedEffect(selectedId, selectedChannel) {
+        val teamId = selectedId ?: return@LaunchedEffect
+        // Load the newly selected channel immediately, then keep a polling fallback.
+        try {
+            messages = ApiClient.api.teamMessages(teamId, selectedChannel)
+        } catch (_: Exception) {
+            // Keep the last visible messages during temporary network interruptions.
+        }
+        while (true) {
+            delay(4_000)
+            try {
+                val latest = ApiClient.api.teamMessages(teamId, selectedChannel)
+                if (selectedId == teamId && latest != messages) messages = latest
+            } catch (_: Exception) {
+                // Keep the last visible messages during temporary network interruptions.
+            }
+        }
+    }
+
     Column(Modifier.fillMaxWidth().padding(bottom=20.dp)) {
-        Text("TEAM COMMAND",color=Color(0xFFC9B6E8),fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp)
+        Text("TEAM COMMAND",color=Color(0xFF00F0FF),fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp)
         Text("Your squad. Your legacy.",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold)
         Text("15 members + 1 Team Leader · One active team per user",color=Color(0xFFA8A4AE),fontSize=11.sp)
         OutlinedButton(onClick={refresh()},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(busy)"SYNCING…" else "REFRESH")}
         if(invites.isNotEmpty()){
-            Text("INVITATIONS",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+            Text("INVITATIONS",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
             invites.forEach { item ->
-                Card(Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF19171E))){
+                Card(Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF14141E))){
                         Text(item.teamName,color=Color.White,fontWeight=FontWeight.Bold)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             Button(onClick={scope.launch{try{ApiClient.api.respondToTeamInvitation(item.id,TeamInvitationResponse(true));onNotice("Joined team.");refresh()}catch(e:Exception){onNotice("Cannot accept: you may already belong to a team.")}}}){Text("ACCEPT")}
@@ -69,7 +117,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                 }
             }
         if(teams.isEmpty() && role.equals("TEAM_LEADER",true)){
-            Text("CREATE YOUR TEAM",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+            Text("CREATE YOUR TEAM",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
             Text("Your Admin-assigned Team Leader role lets you create one team.", color=Color(0xFFA8A4AE),fontSize=11.sp)
             OutlinedTextField(name,{name=it},label={Text("Team name")},modifier=Modifier.fillMaxWidth())
             OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth())
@@ -114,9 +162,9 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
             ) { Text(if (creatingTeam) "CREATING TEAM…" else "CREATE TEAM") }
         }
         if(teams.isNotEmpty()){
-            Text(if(admin)"ALL TEAMS" else "YOUR TEAM",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+            Text(if(admin)"ALL TEAMS" else "YOUR TEAM",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
             teams.forEach { team ->
-                Card(onClick={selectedId=team.id;scope.launch{messages=try{ApiClient.api.teamMessages(team.id)}catch(e:Exception){emptyList()};try{matches=ApiClient.api.teamMatches(team.id);logs=ApiClient.api.teamActivity(team.id)}catch(e:Exception){onNotice("Could not load team match history and activity.")}}},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=if(team.id==selectedId)Color(0xFF30243D) else Color(0xFF151519))){
+                Card(onClick={selectedId=team.id;scope.launch{messages=try{ApiClient.api.teamMessages(team.id, selectedChannel)}catch(e:Exception){emptyList()};try{matches=ApiClient.api.teamMatches(team.id);logs=ApiClient.api.teamActivity(team.id)}catch(e:Exception){onNotice("Could not load team match history and activity.")}}},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=if(team.id==selectedId)Color(0xFF10343A) else Color(0xFF151519))){
                     Column(Modifier.padding(12.dp)){Text(team.name,color=Color.White,fontWeight=FontWeight.Bold);Text("Leader: ${team.leader} · ${team.memberCount}/15 members",color=Color(0xFFA8A4AE),fontSize=12.sp)}
                 }
             }
@@ -127,7 +175,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                 Column(Modifier.padding(12.dp)){
                     Text(selected.name,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold)
                     Text(selected.description,color=Color(0xFFA8A4AE))
-                    Text("CAPACITY: ${selected.memberCount}/15 MEMBERS + 1 LEADER",color=Color(0xFFE2D8F0),fontSize=11.sp)
+                    Text("CAPACITY: ${selected.memberCount}/15 MEMBERS + 1 LEADER",color=Color(0xFFB8F7FF),fontSize=11.sp)
                     if(manager){
                         OutlinedTextField(name,{name=it},label={Text("Team name")},modifier=Modifier.fillMaxWidth())
                         OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth())
@@ -141,7 +189,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                         }
                         if(eligibleUsers.isEmpty()) Text("No eligible users found.",color=Color(0xFFA8A4AE),fontSize=12.sp)
                     }
-                    Text("MEMBERS",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+                    Text("MEMBERS",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
                     Text("★ ${selected.leader} — TEAM LEADER",color=Color.White)
                     selected.members.forEach{member->
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
@@ -153,38 +201,48 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                     if(admin)OutlinedButton(onClick={scope.launch{try{ApiClient.api.deleteTeam(selected.id);selectedId=null;refresh();onNotice("Team deleted.")}catch(e:Exception){onNotice("Team deletion failed.")}}},modifier=Modifier.fillMaxWidth()){Text("DELETE TEAM")}
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=Alignment.CenterVertically) {
-                Text("TEAM CHAT",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold,fontSize=17.sp)
-                TextButton(onClick={scope.launch{try{messages=ApiClient.api.teamMessages(selected.id)}catch(e:Exception){onNotice("Team chat could not be refreshed.")}}}) { Text("OPEN / REFRESH") }
-            }
-            Text("${selected.name} · Private group conversation", color=Color(0xFFA8A4AE), fontSize=11.sp)
-            if (messages.isEmpty()) Text("No messages yet. Start the conversation below if you are a team member.", color=Color(0xFFA8A4AE), fontSize=12.sp)
-            messages.takeLast(40).forEach{ message ->
-                val mine=message.sender.equals(username,true)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start) {
-                    Card(
-                        modifier=Modifier.widthIn(max=300.dp).padding(vertical=3.dp),
-                        shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(mine)16.dp else 4.dp,bottomEnd=if(mine)4.dp else 16.dp),
-                        colors=CardDefaults.cardColors(containerColor=if(mine)Color(0xFF332644) else Color(0xFF242329))
-                    ) {
-                        Column(Modifier.padding(horizontal=12.dp,vertical=8.dp)) {
-                            if(!mine) Text(message.sender,color=Color(0xFFD1B8F4),fontSize=10.sp,fontWeight=FontWeight.Bold)
-                            Text(message.body,color=Color.White,fontSize=13.sp)
-                            Text(message.createdAt?.replace("T"," ")?.take(16) ?: "",color=Color(0xFFAAA5B0),fontSize=9.sp,modifier=Modifier.align(Alignment.End))
-                        }
-                    }
-                }
-            }
             val canSendTeamMessage = isSuperAdmin ||
                 selected.leader.equals(username, true) ||
                 selected.members.any { it.username.equals(username, true) }
-            if (canSendTeamMessage) {
-                OutlinedTextField(chat,{chat=it},label={Text("Message")},modifier=Modifier.fillMaxWidth())
-                Button(onClick={scope.launch{try{ApiClient.api.sendTeamMessage(selected.id,TeamMessageRequest(chat));chat="";messages=ApiClient.api.teamMessages(selected.id)}catch(e:Exception){onNotice("Message could not be sent.")}}},enabled=chat.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("SEND")}
-            } else {
-                Text("ADMIN READ-ONLY · You can review this team chat but cannot send messages.",color=Color(0xFFA8A4AE),fontSize=11.sp)
-            }
-            Text("MATCH HISTORY",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+            TeamChatPro(
+                team = selected,
+                username = username,
+                messages = messages,
+                channel = selectedChannel,
+                onChannelChange = { next ->
+                    selectedChannel = next
+                    scope.launch { messages = try { ApiClient.api.teamMessages(selected.id, next) } catch (_: Exception) { emptyList() } }
+                },
+                canSend = canSendTeamMessage,
+                onSend = { body ->
+                    ApiClient.api.sendTeamMessage(selected.id, TeamMessageRequest(body, selectedChannel))
+                    messages = ApiClient.api.teamMessages(selected.id, selectedChannel)
+                },
+                onUploadAttachment = { uri, caption ->
+                    val resolver = context.contentResolver
+                    val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("Cannot read selected image.")
+                    val mime = resolver.getType(uri) ?: "image/jpeg"
+                    val fileBody = bytes.toRequestBody(mime.toMediaTypeOrNull())
+                    val part = MultipartBody.Part.createFormData("file", "team-artwork", fileBody)
+                    ApiClient.api.uploadTeamMessageAttachment(
+                        selected.id, part,
+                        selectedChannel.toRequestBody("text/plain".toMediaTypeOrNull()),
+                        caption.toRequestBody("text/plain".toMediaTypeOrNull())
+                    )
+                    messages = ApiClient.api.teamMessages(selected.id, selectedChannel)
+                },
+                onToggleReaction = { messageId, emoji ->
+                    ApiClient.api.toggleTeamMessageReaction(selected.id, messageId, TeamReactionRequest(emoji))
+                    messages = ApiClient.api.teamMessages(selected.id, selectedChannel)
+                },
+                onLoadThread = { parentId -> ApiClient.api.teamMessages(selected.id, selectedChannel, parentId) },
+                onSendThread = { parentId, body ->
+                    ApiClient.api.sendTeamMessage(selected.id, TeamMessageRequest(body, selectedChannel, parentId))
+                    messages = ApiClient.api.teamMessages(selected.id, selectedChannel)
+                },
+                onNotice = onNotice
+            )
+            Text("MATCH HISTORY",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
             matches.forEach{Text("${it.result} vs ${it.opponent} · ${it.points} pts",color=Color.White,fontSize=12.sp)}
             if(manager){
                 OutlinedTextField(opponent,{opponent=it},label={Text("Opponent / event")},modifier=Modifier.fillMaxWidth())
@@ -192,11 +250,11 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                 OutlinedTextField(points,{points=it.filter(Char::isDigit)},label={Text("Points")},modifier=Modifier.fillMaxWidth())
                 Button(onClick={scope.launch{try{ApiClient.api.addTeamMatch(selected.id,TeamMatchRequest(opponent,result,points.toIntOrNull()?:0));opponent="";matches=ApiClient.api.teamMatches(selected.id);ranking=ApiClient.api.teamLeaderboard();onNotice("Match recorded.")}catch(e:Exception){onNotice("Match could not be saved.")}}},enabled=opponent.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("ADD MATCH RESULT")}
             }
-            Text("ACTIVITY LOG",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+            Text("ACTIVITY LOG",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
             logs.take(25).forEach{Text("${it.actor}: ${it.details}",color=Color(0xFFA8A4AE),fontSize=11.sp)}
         }
         Spacer(Modifier.height(16.dp))
-        Text("TEAM LEADERBOARD",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
+        Text("TEAM LEADERBOARD",color=Color(0xFFB8F7FF),fontWeight=FontWeight.Bold)
         ranking.forEachIndexed{index,item->
             Text("#${index+1} ${item.teamName} — ${item.points} pts · ${item.wins} wins",color=Color.White,fontSize=13.sp,modifier=Modifier.padding(vertical=4.dp))
         }

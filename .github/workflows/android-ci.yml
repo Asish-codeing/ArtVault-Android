@@ -2,7 +2,7 @@ name: Android build
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/team-chat-pro-phase2]
   pull_request:
     branches: [main, design/cinematic-adaptive-theme]
   workflow_dispatch:

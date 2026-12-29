@@ -310,7 +310,7 @@ internal fun AiCompanionOverlay() {
                                     }
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF55555E))
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00F0FF))
                         ) { Text("SEND") }
                     }
                     Row(
