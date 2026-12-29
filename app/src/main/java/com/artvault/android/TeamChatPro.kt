@@ -22,9 +22,9 @@ import com.artvault.android.data.TeamItem
 import com.artvault.android.data.TeamMessageItem
 import kotlinx.coroutines.launch
 
-private val ProBg = Color(0xFF0D0D0F)
-private val ProPanel = Color(0xFF141417)
-private val ProCard = Color(0xFF1B1B1F)
+private val ProBg = Color(0xFF08080C)
+private val ProPanel = Color(0xFF14141E)
+private val ProCard = Color(0xFF1C1C28)
 private val ProMuted = Color(0xFF9999A2)
 private val ProText = Color(0xFFF4F4F5)
 private val ProCyan = Color(0xFF00F0FF)
