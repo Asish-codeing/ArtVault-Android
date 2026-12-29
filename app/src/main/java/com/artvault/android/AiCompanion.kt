@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -32,6 +35,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -81,11 +85,12 @@ internal fun AiCompanionOverlay() {
     val preferences = remember(context) {
         context.getSharedPreferences("artvault_ai_companion", Context.MODE_PRIVATE)
     }
-    var botName by remember { mutableStateOf(preferences.getString("bot_name", "Ava") ?: "Ava") }
+    var botName by remember { mutableStateOf(preferences.getString("bot_name", "V-01: Vault Assistant") ?: "V-01: Vault Assistant") }
     var messages by remember { mutableStateOf(readCompanionHistory(preferences.getString("history", null))) }
     var draft by remember { mutableStateOf("") }
     var isOpen by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
+    var confirmClearHistory by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
@@ -154,7 +159,7 @@ internal fun AiCompanionOverlay() {
                         ) { Image(painter = painterResource(id = R.drawable.artvault_ai_face), contentDescription = "ArtVault AI companion", modifier = Modifier.size(40.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("YOUR AI COMPANION", color = Color(0xFF929298), fontSize = 9.sp, letterSpacing = 1.5.sp)
+                            Text("V-01  •  VAULT ASSISTANT", color = Color(0xFF00F0FF), fontSize = 9.sp, letterSpacing = 1.2.sp)
                             OutlinedTextField(
                                 value = botName,
                                 onValueChange = { botName = it.take(32) },
@@ -170,10 +175,84 @@ internal fun AiCompanionOverlay() {
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Ask about drawing, manga ideas, or using ArtVault.",
+                        "Your creative co-pilot for manga, art and ideas.",
                         color = Color(0xFFA8A4AE),
                         fontSize = 12.sp
                     )
+                    Spacer(Modifier.height(10.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF14141E), RoundedCornerShape(22.dp))
+                            .border(1.dp, Color(0xFF2A2A38), RoundedCornerShape(22.dp))
+                            .padding(vertical = 12.dp, horizontal = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(104.dp)
+                                .scale(robotScale)
+                                .background(Color(0xFF08080C), CircleShape)
+                                .border(1.5.dp, Color(0xFF00F0FF), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.artvault_ai_face),
+                                contentDescription = "V-01 Vault Assistant robot face",
+                                modifier = Modifier.size(88.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Ready to create! Want help with your next manga?",
+                            color = Color(0xFFF4F4F5),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            listOf(8, 15, 22, 12, 19, 26, 14, 9, 18, 24, 13).forEach { bar ->
+                                Box(
+                                    Modifier
+                                        .width(3.dp)
+                                        .height(bar.dp)
+                                        .background(Color(0xFF00F0FF), RoundedCornerShape(4.dp))
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text("V-01 READY", color = Color(0xFF00F0FF), fontSize = 9.sp, letterSpacing = 1.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Surface(color = Color(0xFF332018), shape = RoundedCornerShape(50)) {
+                                Text("+250 XP", color = Color(0xFFFF5E3A), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(9.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        listOf(
+                            "Critique Sketch" to "Give me a practical checklist to critique my manga sketch.",
+                            "Color Palette" to "Suggest a cohesive color palette for my manga artwork.",
+                            "Prompt Helper" to "Help me write a detailed manga illustration prompt.",
+                            "Co-Create" to "Let's co-create a manga scene. Ask me one question to begin."
+                        ).forEach { (label, prompt) ->
+                            Surface(
+                                color = Color(0xFF1C1C28),
+                                shape = RoundedCornerShape(50),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00F0FF)),
+                                modifier = Modifier.clickable { draft = prompt }
+                            ) {
+                                Text(label, color = Color(0xFF00F0FF), fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(10.dp))
                     LazyColumn(
                         state = listState,
@@ -320,9 +399,32 @@ internal fun AiCompanionOverlay() {
                     ) {
                         TextButton(
                             enabled = messages.isNotEmpty() && !sending,
-                            onClick = { messages = emptyList() }
+                            onClick = { confirmClearHistory = true }
                         ) { Text("CLEAR CHAT", color = Color(0xFFA8A4AE), fontSize = 10.sp) }
                         Text("CHAT HISTORY SAVED ON THIS DEVICE", color = Color(0xFF77777F), fontSize = 8.sp)
+                    }
+                    if (confirmClearHistory) {
+                        AlertDialog(
+                            onDismissRequest = { confirmClearHistory = false },
+                            title = { Text("Clear conversation?") },
+                            text = { Text("This will erase the saved V-01 conversation from this device. This action cannot be undone.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    messages = emptyList()
+                                    confirmClearHistory = false
+                                }) {
+                                    Text("CLEAR HISTORY", color = Color(0xFFFF5E3A))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { confirmClearHistory = false }) {
+                                    Text("KEEP CHAT", color = Color(0xFF00F0FF))
+                                }
+                            },
+                            containerColor = Color(0xFF14141E),
+                            titleContentColor = Color(0xFFF4F4F5),
+                            textContentColor = Color(0xFFA8A4AE)
+                        )
                     }
                 }
             }

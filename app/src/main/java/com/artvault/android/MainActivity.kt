@@ -1856,7 +1856,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     FreeFireTournamentScreen(isAdmin = role.equals("ADMIN", ignoreCase = true))
                 }
                 "Studio" -> {
-                    MangaStudio(onSaved = { awardChallenge("create-manga") })
+                    MangaStudioPro(onSaved = { awardChallenge("create-manga") })
                 }
                 "Admin" -> {
                     AdminPremiumDashboard(
