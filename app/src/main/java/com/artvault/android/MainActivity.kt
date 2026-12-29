@@ -142,11 +142,11 @@ private val Panel = Color(0xFF14141E)
 private val CyberCyan = Color(0xFF00F0FF)
 private val Gold = Color(0xFFF0EDF5)
 private val HomeCyan = Color(0xFF00F0FF)
-private val ExploreBlue = Color(0xFFB8F7FF)
+private val ExploreCyan = Color(0xFFB8F7FF)
 private val GalleryAmber = Color(0xFFFFB36B)
-private val TaskGreen = Color(0xFFFFB36B)
-private val StudioPink = Color(0xFF9999A2)
-private val ProfileLilac = Color(0xFFB8F7FF)
+private val ChallengeAmber = Color(0xFFFFB36B)
+private val StudioNeutral = Color(0xFF9999A2)
+private val ProfileHighlight = Color(0xFFB8F7FF)
 private val Muted = Color(0xFFA8A4AE)
 
 private data class MangaStroke(
@@ -826,7 +826,7 @@ private fun MangaStudio(onSaved: () -> Unit = {}) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("MANGA STUDIO", color = StudioPink, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text("MANGA STUDIO", color = StudioNeutral, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text("A creator's desk: build panels, ink your scene and give characters a voice.", color = Muted, fontSize = 13.sp)
         Card(modifier = Modifier.fillMaxWidth().border(1.dp, Gold.copy(alpha = 0.35f), RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1C28))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1098,10 +1098,10 @@ private fun TaskBoard(username: String) {
 
     Column {
         Spacer(Modifier.height(18.dp))
-        Text("TASKS & XP", color = TaskGreen, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text("TASKS & XP", color = ChallengeAmber, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Spacer(Modifier.height(8.dp))
         Card(
-            modifier = Modifier.fillMaxWidth().border(1.dp, TaskGreen.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
+            modifier = Modifier.fillMaxWidth().border(1.dp, ChallengeAmber.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
             colors = CardDefaults.cardColors(containerColor = Panel),
             shape = RoundedCornerShape(18.dp)
         ) {
@@ -1110,7 +1110,7 @@ private fun TaskBoard(username: String) {
                 Text("$weeklyXp XP", color = Gold, fontSize = 32.sp, fontWeight = FontWeight.Black)
                 Text("Lifetime EXP: $lifetimeXp XP", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text("${completed.size} of ${tasks.size} weekly challenges completed", color = Muted, fontSize = 12.sp)
-                Text("Weekly tasks reset every Monday. Lifetime EXP is never reset.", color = TaskGreen, fontSize = 11.sp)
+                Text("Weekly tasks reset every Monday. Lifetime EXP is never reset.", color = ChallengeAmber, fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -1144,7 +1144,7 @@ private fun TaskBoard(username: String) {
                 ) {
                     Text(
                         if (isDone) "DONE" else "○",
-                        color = if (isDone) TaskGreen else Muted,
+                        color = if (isDone) ChallengeAmber else Muted,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1154,7 +1154,7 @@ private fun TaskBoard(username: String) {
                     }
                     Text(
                         if (busyTask == task.first) "AWARDING..." else if (isDone) "EARNED" else "+${xpRewards[task.first] ?: 0} XP",
-                        color = if (isDone) TaskGreen else Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp
+                        color = if (isDone) ChallengeAmber else Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp
                     )
                 }
             }
@@ -1651,7 +1651,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                             Text("Explore artwork shared by the community and build your own gallery.", color = Muted)
                             Spacer(Modifier.height(16.dp))
                             Button(onClick = { selected = "Explore"; refreshArtwork() },
-                                colors = ButtonDefaults.buttonColors(containerColor = ExploreBlue)) { Text("EXPLORE ART") }
+                                colors = ButtonDefaults.buttonColors(containerColor = ExploreCyan)) { Text("EXPLORE ART") }
                         }
                     }
                     Spacer(Modifier.height(18.dp))
@@ -1664,7 +1664,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                         Triple("Team Management", "Build and manage your team", "Teams")
                     ).forEachIndexed { index, item ->
                         val isStudio = item.third == "Studio"
-                        val workspaceAccent = when (item.third) { "Explore" -> ExploreBlue; "Gallery" -> GalleryAmber; "Tasks" -> TaskGreen; "Teams" -> Color(0xFF00F0FF); else -> StudioPink }
+                        val workspaceAccent = when (item.third) { "Explore" -> ExploreCyan; "Gallery" -> GalleryAmber; "Tasks" -> ChallengeAmber; "Teams" -> Color(0xFF00F0FF); else -> StudioNeutral }
                         val slideDown = if (workspaceExpanded && !isStudio) workspaceShift else 0.dp
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).graphicsLayer {
@@ -1697,7 +1697,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                     Spacer(Modifier.height(18.dp))
                     Text(
                         if (selected == "Explore") "COMMUNITY ARTWORK" else "MY GALLERY",
-                        color = if (selected == "Explore") ExploreBlue else GalleryAmber,
+                        color = if (selected == "Explore") ExploreCyan else GalleryAmber,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp
                     )
@@ -1888,7 +1888,7 @@ private fun MainDashboard(username: String, role: String, status: String, onLogo
                 }
                 "Profile" -> {
                     Spacer(Modifier.height(18.dp))
-                    Text("MY PROFILE", color = ProfileLilac, fontWeight = FontWeight.Bold)
+                    Text("MY PROFILE", color = ProfileHighlight, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Text("Username: $username", color = Muted)
                     Text("Account role: $role", color = Muted)
