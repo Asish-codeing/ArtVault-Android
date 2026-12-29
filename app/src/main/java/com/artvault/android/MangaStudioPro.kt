@@ -344,7 +344,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                                 currentPoints = listOf(position)
                                 }
                             },
-                            onDrag = { change, _ -> change.consume(); currentPoints = currentPoints + change.position },
+                            onDrag = { change, _ -> change.consume(); if (layers.firstOrNull { it.id == activeLayer }?.locked != true) currentPoints = currentPoints + change.position },
                             onDragEnd = {
                                 if (currentPoints.isNotEmpty()) {
                                     val eraser = tool == "ERASER"
