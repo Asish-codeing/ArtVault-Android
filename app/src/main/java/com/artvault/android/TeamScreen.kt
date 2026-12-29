@@ -27,7 +27,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
     var messages by remember { mutableStateOf<List<TeamMessageItem>>(emptyList()) }
     var matches by remember { mutableStateOf<List<TeamMatchItem>>(emptyList()) }
     var logs by remember { mutableStateOf<List<TeamActivityItem>>(emptyList()) }
-    var selectedId by remember { mutableStateOf<Long?>(null) }
+    var selectedId by remember { mutableStateOf<Long?>(null) }\n    var selectedChannel by remember(selectedId) { mutableStateOf("general") }
     var name by remember { mutableStateOf("") }; var description by remember { mutableStateOf("") }
     var inviteId by remember { mutableStateOf("") }; var chat by remember { mutableStateOf("") }
     var opponent by remember { mutableStateOf("") }; var result by remember { mutableStateOf("WIN") }
@@ -45,7 +45,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
             val activeTeam=teams.firstOrNull{it.id==id}
             if(id!=null && (admin || activeTeam?.leader.equals(username,true))) eligibleUsers=ApiClient.api.eligibleTeamUsers(id)
             else eligibleUsers=emptyList()
-            if(id!=null){messages=try{ApiClient.api.teamMessages(id)}catch(e:Exception){emptyList()};matches=ApiClient.api.teamMatches(id);logs=ApiClient.api.teamActivity(id)}
+            if(id!=null){messages=try{ApiClient.api.teamMessages(id, selectedChannel)}catch(e:Exception){emptyList()};matches=ApiClient.api.teamMatches(id);logs=ApiClient.api.teamActivity(id)}
             else {messages=emptyList();matches=emptyList();logs=emptyList()}
         } catch(e:Exception){onNotice("Team data could not be loaded. Check your connection and session.")}
         finally{busy=false}
@@ -59,7 +59,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
         while (true) {
             delay(4_000)
             try {
-                val latest = ApiClient.api.teamMessages(teamId)
+                val latest = ApiClient.api.teamMessages(teamId, selectedChannel)
                 if (selectedId == teamId && latest != messages) messages = latest
             } catch (_: Exception) {
                 // Keep the last visible messages during temporary network interruptions.
@@ -132,7 +132,7 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
         if(teams.isNotEmpty()){
             Text(if(admin)"ALL TEAMS" else "YOUR TEAM",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
             teams.forEach { team ->
-                Card(onClick={selectedId=team.id;scope.launch{messages=try{ApiClient.api.teamMessages(team.id)}catch(e:Exception){emptyList()};try{matches=ApiClient.api.teamMatches(team.id);logs=ApiClient.api.teamActivity(team.id)}catch(e:Exception){onNotice("Could not load team match history and activity.")}}},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=if(team.id==selectedId)Color(0xFF30243D) else Color(0xFF151519))){
+                Card(onClick={selectedId=team.id;scope.launch{messages=try{ApiClient.api.teamMessages(team.id, selectedChannel)}catch(e:Exception){emptyList()};try{matches=ApiClient.api.teamMatches(team.id);logs=ApiClient.api.teamActivity(team.id)}catch(e:Exception){onNotice("Could not load team match history and activity.")}}},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),colors=CardDefaults.cardColors(containerColor=if(team.id==selectedId)Color(0xFF30243D) else Color(0xFF151519))){
                     Column(Modifier.padding(12.dp)){Text(team.name,color=Color.White,fontWeight=FontWeight.Bold);Text("Leader: ${team.leader} · ${team.memberCount}/15 members",color=Color(0xFFA8A4AE),fontSize=12.sp)}
                 }
             }
