@@ -285,7 +285,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                     .pointerInput(tool, activeLayer, zoom, layout, panels) {
                         detectDragGestures(
                             onDragStart = { position ->
-                                val selected = panels.firstOrNull { it.contains(position) } ?: Rect(0f, 0f, size.width, size.height)
+                                val selected = panels.firstOrNull { it.contains(position) } ?: Rect(0f, 0f, size.width.toFloat(), size.height.toFloat())
                                 currentClip = selected
                                 currentPoints = listOf(position)
                             },
