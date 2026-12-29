@@ -85,9 +85,9 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
     var customPanels by remember { mutableStateOf<List<Rect>>(emptyList()) }
 
     fun panelRects(w: Float, h: Float): List<Rect> = when (layout) {
-        1 -> listOf(Rect(0f, 0f, w, h))
-        2 -> listOf(Rect(0f, 0f, w, h * .5f), Rect(0f, h * .5f, w, h))
-        3 -> listOf(Rect(0f, 0f, w * .5f, h * .5f), Rect(w * .5f, 0f, w, h * .5f), Rect(0f, h * .5f, w * .5f, h), Rect(w * .5f, h * .5f, w, h))
+        0 -> listOf(Rect(0f, 0f, w, h))
+        1 -> listOf(Rect(0f, 0f, w, h * .5f), Rect(0f, h * .5f, w, h))
+        2 -> listOf(Rect(0f, 0f, w * .5f, h * .5f), Rect(w * .5f, 0f, w, h * .5f), Rect(0f, h * .5f, w * .5f, h), Rect(w * .5f, h * .5f, w, h))
         else -> listOf(Rect(0f, 0f, w * .58f, h * .58f), Rect(w * .58f, 0f, w, h * .58f), Rect(0f, h * .58f, w, h))
     }
     fun zoomTo(value: Float) {
