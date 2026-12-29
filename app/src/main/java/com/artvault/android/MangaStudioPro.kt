@@ -61,6 +61,19 @@ import kotlin.math.max
 private data class StudioLayer(val id: Int, val name: String, val visible: Boolean = true, val opacity: Float = 1f, val locked: Boolean = false)
 private data class StudioStroke(val points: List<Offset>, val color: Color, val width: Float, val layerId: Int, val clip: Rect, val eraser: Boolean = false, val pressures: List<Float> = emptyList())
 
+// A light three-point filter reduces hand jitter while preserving endpoints and pressure indexing.
+private fun smoothStrokePoints(points: List<Offset>): List<Offset> {
+    if (points.size < 3) return points
+    return points.mapIndexed { index, point ->
+        if (index == 0 || index == points.lastIndex) point
+        else {
+            val previous = points[index - 1]
+            val next = points[index + 1]
+            Offset((previous.x + point.x * 2f + next.x) / 4f, (previous.y + point.y * 2f + next.y) / 4f)
+        }
+    }
+}
+
 @Composable
 internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
     val context = LocalContext.current
@@ -171,6 +184,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                     native.drawRect(frame.left, frame.top, frame.right, frame.bottom, framePaint)
                 }
                 strokes.filter { it.layerId in visibleLayerIds }.forEach { stroke ->
+                    val smoothPoints = smoothStrokePoints(stroke.points)
                     native.save()
                     native.clipRect(stroke.clip.left, stroke.clip.top, stroke.clip.right, stroke.clip.bottom)
                     val opacity = layers.firstOrNull { it.id == stroke.layerId }?.opacity ?: 1f
@@ -182,14 +196,14 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                         strokeCap = NativePaint.Cap.ROUND
                         strokeJoin = NativePaint.Join.ROUND
                     }
-                    if (stroke.points.size == 1) {
+                    if (smoothPoints.size == 1) {
                         val pressure = stroke.pressures.firstOrNull() ?: 1f
                         paint.strokeWidth = stroke.width * (0.35f + pressure * 0.9f) * context.resources.displayMetrics.density
-                        native.drawCircle(stroke.points.first().x, stroke.points.first().y, paint.strokeWidth / 2f, paint)
+                        native.drawCircle(smoothPoints.first().x, smoothPoints.first().y, paint.strokeWidth / 2f, paint)
                     } else {
-                        for (index in 1 until stroke.points.size) {
-                            val p0 = stroke.points[index - 1]
-                            val p1 = stroke.points[index]
+                        for (index in 1 until smoothPoints.size) {
+                            val p0 = smoothPoints[index - 1]
+                            val p1 = smoothPoints[index]
                             val pressure = ((stroke.pressures.getOrNull(index - 1) ?: 1f) + (stroke.pressures.getOrNull(index) ?: 1f)) / 2f
                             paint.strokeWidth = stroke.width * (0.35f + pressure * 0.9f) * context.resources.displayMetrics.density
                             native.drawLine(p0.x, p0.y, p1.x, p1.y, paint)
@@ -245,7 +259,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                         else OutlinedButton(onClick = { tool = name }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)) { Text(name, fontSize = 9.sp) }
                     }
                 }
-                Text("Brush size · ${brushSize.toInt()} px · stylus pressure enabled", color = muted, fontSize = 11.sp)
+                Text("Brush size · ${brushSize.toInt()} px · pressure + smoothing", color = muted, fontSize = 11.sp)
                 Slider(value = brushSize, onValueChange = { brushSize = it }, valueRange = 1f..18f)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedButton(onClick = { if (strokes.isNotEmpty()) { redo = redo + strokes.last(); strokes = strokes.dropLast(1) } }, modifier = Modifier.weight(1f), enabled = strokes.isNotEmpty()) { Text("UNDO") }
@@ -383,17 +397,18 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                     .forEach { stroke ->
                         val layerOpacity = layers.firstOrNull { it.id == stroke.layerId }?.opacity ?: 1f
                         clipRect(stroke.clip.left, stroke.clip.top, stroke.clip.right, stroke.clip.bottom) {
+                            val smoothPoints = smoothStrokePoints(stroke.points)
                             val strokeColor = if (stroke.eraser) Color.Transparent else stroke.color.copy(alpha = layerOpacity)
                             val strokeBlend = if (stroke.eraser) androidx.compose.ui.graphics.BlendMode.Clear else androidx.compose.ui.graphics.BlendMode.SrcOver
-                            if (stroke.points.size == 1) {
+                            if (smoothPoints.size == 1) {
                                 val pressure = stroke.pressures.firstOrNull() ?: 1f
                                 val width = stroke.width * (0.35f + pressure * 0.9f)
-                                drawCircle(strokeColor, width.dp.toPx() / 2f, stroke.points.first(), blendMode = strokeBlend)
+                                drawCircle(strokeColor, width.dp.toPx() / 2f, smoothPoints.first(), blendMode = strokeBlend)
                             } else {
-                                for (index in 1 until stroke.points.size) {
+                                for (index in 1 until smoothPoints.size) {
                                     val pressure = ((stroke.pressures.getOrNull(index - 1) ?: 1f) + (stroke.pressures.getOrNull(index) ?: 1f)) / 2f
                                     val width = stroke.width * (0.35f + pressure * 0.9f)
-                                    drawLine(strokeColor, stroke.points[index - 1], stroke.points[index], strokeWidth = width.dp.toPx(), cap = StrokeCap.Round, blendMode = strokeBlend)
+                                    drawLine(strokeColor, smoothPoints[index - 1], smoothPoints[index], strokeWidth = width.dp.toPx(), cap = StrokeCap.Round, blendMode = strokeBlend)
                                 }
                             }
                         }
@@ -404,7 +419,7 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
             Text("SAVE PAGE TO GALLERY")
         }
         Text(status, color = muted, fontSize = 11.sp)
-        Text("Phase 1 core: live inking, erasing, undo/redo, editable layers, panel templates and panel clipping. Export and additional effects are scheduled for later phases.", color = muted, fontSize = 11.sp)
+        Text("Phase 1 core: live inking, pressure-aware smoothing, erasing, undo/redo, editable layers, panel templates and panel clipping. Export and additional effects are scheduled for later phases.", color = muted, fontSize = 11.sp)
         Spacer(Modifier.size(4.dp))
     }
 }
