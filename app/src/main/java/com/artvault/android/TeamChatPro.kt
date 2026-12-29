@@ -27,7 +27,7 @@ private val ProPanel = Color(0xFF141417)
 private val ProCard = Color(0xFF1B1B1F)
 private val ProMuted = Color(0xFF9999A2)
 private val ProText = Color(0xFFF4F4F5)
-private val ProPurple = Color(0xFFB99AEF)
+private val ProPurple = Color(0xFF00F0FF)
 
 @Composable
 internal fun TeamChatPro(
@@ -72,7 +72,7 @@ internal fun TeamChatPro(
         Text("CHANNELS", color = ProMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 13.dp, top = 12.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             channels.forEach { item ->
-                Surface(color = if (channel == item) Color(0xFF30263D) else ProPanel, shape = RoundedCornerShape(9.dp),
+                Surface(color = if (channel == item) Color(0xFF10343A) else ProPanel, shape = RoundedCornerShape(9.dp),
                     modifier = Modifier.clickable { onChannelChange(item) }) {
                     Text("#" + item, color = if (channel == item) ProText else ProMuted, fontSize = 9.sp,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp), maxLines = 1)
@@ -107,7 +107,7 @@ internal fun TeamChatPro(
             LazyColumn(Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 420.dp).padding(horizontal = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(messages.takeLast(60), key = { it.id }) { message ->
-                    Surface(color = if (message.sender.equals(username, true)) Color(0xFF282130) else ProCard,
+                    Surface(color = if (message.sender.equals(username, true)) Color(0xFF10282D) else ProCard,
                         shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(11.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -124,7 +124,7 @@ internal fun TeamChatPro(
                             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 listOf("❤️", "🔥", "👏", "😂").forEach { emoji ->
                                     val reaction = message.reactions.firstOrNull { it.emoji == emoji }
-                                    Surface(color = if (reaction?.reactedByMe == true) Color(0xFF49365D) else Color(0xFF25252A),
+                                    Surface(color = if (reaction?.reactedByMe == true) Color(0xFF15515A) else Color(0xFF25252A),
                                         shape = RoundedCornerShape(7.dp), modifier = Modifier.padding(end = 5.dp).clickable {
                                             scope.launch {
                                                 try { onToggleReaction(message.id, emoji) }
@@ -181,7 +181,7 @@ internal fun TeamChatPro(
                     }
                 }, enabled = (draft.isNotBlank() || imageUri != null) && !sending, shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 13.dp, vertical = 14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ProPurple, contentColor = Color(0xFF17131D))) {
+                    colors = ButtonDefaults.buttonColors(containerColor = ProPurple, contentColor = Color(0xFF10171A))) {
                     Text(if (sending) "…" else "➤")
                 }
             }
