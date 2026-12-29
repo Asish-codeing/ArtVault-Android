@@ -2,35 +2,27 @@ package com.artvault.android
 
 import android.content.ContentValues
 import android.graphics.Bitmap
-import android.graphics.Paint as AndroidPaint
+import android.graphics.Paint as NativePaint
 import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,202 +32,92 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private data class StudioLayer(
-    val id: Int,
-    val name: String,
-    val visible: Boolean = true,
-    val opacity: Float = 1f,
-    val locked: Boolean = false
-)
+private val StudioBg = Color(0xFF0A0A0F)
+private val StudioSurface = Color(0xFF15151F)
+private val StudioSurface2 = Color(0xFF1D1D29)
+private val StudioCyan = Color(0xFF00F0FF)
+private val StudioViolet = Color(0xFF9D4EDD)
+private val StudioAmber = Color(0xFFFFA64D)
+private val StudioMuted = Color(0xFF9293A1)
 
-private data class StudioStroke(
+private data class NewStudioStroke(
     val points: List<Offset>,
     val color: Color,
     val width: Float,
-    val layerId: Int,
-    val clip: Rect,
-    val eraser: Boolean
+    val eraser: Boolean = false
 )
-
-private fun studioPanels(layout: Int, width: Float, height: Float, custom: List<Rect>): List<Rect> {
-    if (width <= 0f || height <= 0f) return emptyList()
-    if (layout == 99 && custom.isNotEmpty()) {
-        return custom.map { Rect(it.left * width, it.top * height, it.right * width, it.bottom * height) }
-    }
-    return when (layout) {
-        1 -> listOf(Rect(0f, 0f, width, height * .5f), Rect(0f, height * .5f, width, height))
-        2 -> listOf(
-            Rect(0f, 0f, width * .5f, height * .5f),
-            Rect(width * .5f, 0f, width, height * .5f),
-            Rect(0f, height * .5f, width * .5f, height),
-            Rect(width * .5f, height * .5f, width, height)
-        )
-        3 -> listOf(
-            Rect(0f, 0f, width * .58f, height * .58f),
-            Rect(width * .58f, 0f, width, height * .58f),
-            Rect(0f, height * .58f, width, height)
-        )
-        else -> listOf(Rect(0f, 0f, width, height))
-    }
-}
-
-private fun studioPath(points: List<Offset>): Path {
-    val path = Path()
-    if (points.isEmpty()) return path
-    path.moveTo(points.first().x, points.first().y)
-    if (points.size == 1) {
-        path.lineTo(points.first().x + .01f, points.first().y + .01f)
-    } else {
-        for (index in 1 until points.size) path.lineTo(points[index].x, points[index].y)
-    }
-    return path
-}
-
-private fun DrawScope.drawStudioStroke(stroke: StudioStroke, opacity: Float, densityScale: Float = 1f) {
-    if (stroke.points.isEmpty()) return
-    val paintColor = if (stroke.eraser) Color.White else stroke.color.copy(alpha = opacity)
-    clipRect(stroke.clip.left, stroke.clip.top, stroke.clip.right, stroke.clip.bottom) {
-        val width = (stroke.width * densityScale).coerceAtLeast(1f)
-        if (stroke.points.size == 1) {
-            drawCircle(paintColor, width / 2f, stroke.points.first())
-        } else {
-            drawPath(
-                path = studioPath(stroke.points),
-                color = paintColor,
-                style = Stroke(width = width, cap = StrokeCap.Round)
-            )
-        }
-    }
-}
 
 @Composable
 internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
     val context = LocalContext.current
-    val background = Color(0xFF08080C)
-    val cardColor = Color(0xFF14141E)
-    val accent = Color(0xFF00F0FF)
-    val muted = Color(0xFF9999A2)
-
-    var layers by remember { mutableStateOf(listOf(StudioLayer(1, "Ink"), StudioLayer(2, "Rough Sketch"))) }
-    var activeLayerId by remember { mutableStateOf(1) }
-    var nextLayerId by remember { mutableStateOf(3) }
-    var strokes by remember { mutableStateOf(emptyList<StudioStroke>()) }
-    var redoStrokes by remember { mutableStateOf(emptyList<StudioStroke>()) }
+    var strokes by remember { mutableStateOf(emptyList<NewStudioStroke>()) }
+    var redo by remember { mutableStateOf(emptyList<NewStudioStroke>()) }
     var livePoints by remember { mutableStateOf(emptyList<Offset>()) }
-    var liveClip by remember { mutableStateOf(Rect.Zero) }
-    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    var selectedTool by remember { mutableStateOf("G-PEN") }
-    var brushSize by remember { mutableStateOf(3.2f) }
-    var brushColor by remember { mutableStateOf(Color(0xFF111111)) }
-    var zoom by remember { mutableStateOf(1f) }
-    var layout by remember { mutableStateOf(0) }
-    var customPanels by remember { mutableStateOf(emptyList<Rect>()) }
-    var splitVertical by remember { mutableStateOf(true) }
-    var status by remember { mutableStateOf("Choose a tool and start drawing.") }
+    var tool by remember { mutableStateOf("G-Pen") }
+    var brushSize by remember { mutableFloatStateOf(12f) }
+    var stabilizer by remember { mutableFloatStateOf(.85f) }
+    var opacity by remember { mutableFloatStateOf(1f) }
+    var inkColor by remember { mutableStateOf(Color(0xFF17171B)) }
+    var activeTab by remember { mutableStateOf("Brushes") }
+    var activePage by remember { mutableIntStateOf(4) }
+    var pageCount by remember { mutableIntStateOf(5) }
+    var showLayers by remember { mutableStateOf(false) }
+    var showExportMessage by remember { mutableStateOf(false) }
+    var showBubble by remember { mutableStateOf(false) }
+    var panelGuides by remember { mutableStateOf(true) }
+    var toneEnabled by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Story Mode • Page 04") }
 
-    val activeLayer = layers.firstOrNull { it.id == activeLayerId } ?: layers.first()
-    val visibleIds = layers.filter { it.visible }.map { it.id }.toSet()
-    val panelRects = studioPanels(layout, canvasSize.width.toFloat(), canvasSize.height.toFloat(), customPanels)
-
-    fun setZoom(value: Float) {
-        zoom = value.coerceIn(1f, 3f)
-    }
-
-    fun addLayer() {
-        val layer = StudioLayer(nextLayerId, "Layer $nextLayerId")
-        layers = layers + layer
-        activeLayerId = layer.id
-        nextLayerId += 1
-        status = "New layer added."
-    }
-
-    fun splitLastPanel() {
-        val base = if (layout == 99 && customPanels.isNotEmpty()) customPanels
-        else studioPanels(layout, 1f, 1f, emptyList())
-        if (base.size >= 8) {
-            status = "Maximum of eight panels reached."
-            return
+    fun undoStroke() {
+        if (strokes.isNotEmpty()) {
+            redo = redo + strokes.last()
+            strokes = strokes.dropLast(1)
         }
-        val last = base.last()
-        val first: Rect
-        val second: Rect
-        if (splitVertical) {
-            val middle = (last.left + last.right) / 2f
-            first = Rect(last.left, last.top, middle, last.bottom)
-            second = Rect(middle, last.top, last.right, last.bottom)
-        } else {
-            val middle = (last.top + last.bottom) / 2f
-            first = Rect(last.left, last.top, last.right, middle)
-            second = Rect(last.left, middle, last.right, last.bottom)
-        }
-        customPanels = base.dropLast(1) + listOf(first, second)
-        layout = 99
-        status = "Panel divided."
     }
-
-    fun savePage() {
-        if (canvasSize.width <= 0 || canvasSize.height <= 0) {
-            status = "Canvas is not ready yet."
-            return
+    fun redoStroke() {
+        if (redo.isNotEmpty()) {
+            strokes = strokes + redo.last()
+            redo = redo.dropLast(1)
         }
-        val exportStrokes = strokes.filter { it.layerId in visibleIds }
-        if (exportStrokes.isEmpty()) {
-            status = "Draw something before saving."
+    }
+    fun exportPage() {
+        if (strokes.isEmpty()) {
+            status = "Draw on the page before exporting."
             return
         }
         var bitmap: Bitmap? = null
-        var savedUri: android.net.Uri? = null
+        var uri: android.net.Uri? = null
         try {
-            val outputWidth = 1600
-            val outputHeight = (outputWidth.toFloat() * canvasSize.height / canvasSize.width).toInt().coerceIn(1800, 6000)
-            val outputBitmap = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888)
-            bitmap = outputBitmap
-            val nativeCanvas = android.graphics.Canvas(outputBitmap)
-            nativeCanvas.drawColor(android.graphics.Color.WHITE)
-            val scale = outputWidth.toFloat() / canvasSize.width.toFloat()
-            nativeCanvas.save()
-            nativeCanvas.scale(scale, scale)
-            val framePaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.rgb(32, 32, 36)
-                style = AndroidPaint.Style.STROKE
-                strokeWidth = 3f
-            }
-            panelRects.forEach { frame ->
-                nativeCanvas.drawRect(frame.left, frame.top, frame.right, frame.bottom, framePaint)
-            }
-            exportStrokes.forEach { stroke ->
-                nativeCanvas.save()
-                nativeCanvas.clipRect(stroke.clip.left, stroke.clip.top, stroke.clip.right, stroke.clip.bottom)
-                val layerOpacity = layers.firstOrNull { it.id == stroke.layerId }?.opacity ?: 1f
-                val paint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-                    color = if (stroke.eraser) android.graphics.Color.WHITE
-                    else stroke.color.copy(alpha = layerOpacity).toArgb()
-                    style = AndroidPaint.Style.STROKE
-                    strokeWidth = stroke.width
-                    strokeCap = AndroidPaint.Cap.ROUND
-                    strokeJoin = AndroidPaint.Join.ROUND
+            val width = 1400
+            val height = 1900
+            val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            bitmap = image
+            val canvas = android.graphics.Canvas(image)
+            canvas.drawColor(android.graphics.Color.WHITE)
+            val scaleX = width / 340f
+            val scaleY = height / 520f
+            strokes.forEach { stroke ->
+                val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+                    color = if (stroke.eraser) android.graphics.Color.WHITE else stroke.color.copy(alpha = opacity).value.toLong().let { stroke.color.toArgb() }
+                    style = NativePaint.Style.STROKE
+                    strokeWidth = stroke.width * scaleX
+                    strokeCap = NativePaint.Cap.ROUND
+                    strokeJoin = NativePaint.Join.ROUND
                 }
-                nativeCanvas.drawPath(android.graphics.Path().apply {
-                    if (stroke.points.isNotEmpty()) {
-                        moveTo(stroke.points.first().x, stroke.points.first().y)
-                        stroke.points.drop(1).forEach { lineTo(it.x, it.y) }
-                    }
-                }, paint)
-                nativeCanvas.restore()
+                val path = android.graphics.Path()
+                stroke.points.forEachIndexed { index, point ->
+                    val x = point.x * scaleX
+                    val y = point.y * scaleY
+                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                canvas.drawPath(path, paint)
             }
-            nativeCanvas.restore()
-
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, "ArtVault-Manga-${System.currentTimeMillis()}.png")
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
@@ -244,271 +126,316 @@ internal fun MangaStudioPro(onSaved: () -> Unit = {}) {
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
             }
-            savedUri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                ?: error("Could not create the gallery image.")
-            context.contentResolver.openOutputStream(savedUri!!)?.use { stream ->
-                check(outputBitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) { "PNG export failed." }
-            } ?: error("Could not open the gallery image.")
+            uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: error("Unable to create export image.")
+            context.contentResolver.openOutputStream(uri!!)?.use { stream ->
+                check(image.compress(Bitmap.CompressFormat.PNG, 100, stream))
+            } ?: error("Unable to write export image.")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                context.contentResolver.update(savedUri!!, ContentValues().apply {
+                context.contentResolver.update(uri!!, ContentValues().apply {
                     put(MediaStore.Images.Media.IS_PENDING, 0)
                 }, null, null)
             }
-            status = "Saved to Pictures/ArtVault."
+            status = "Page exported to Pictures/ArtVault."
             onSaved()
         } catch (error: Exception) {
-            savedUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
-            status = error.message ?: "Could not save the page."
+            uri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+            status = error.message ?: "Export failed."
         } finally {
             bitmap?.recycle()
         }
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().background(StudioBg).verticalScroll(rememberScrollState()).padding(bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("MANGA STUDIO / PRO WORKSPACE", color = accent, fontSize = 14.sp)
-        Text("A responsive drawing workspace with panels, layers and export.", color = muted, fontSize = 12.sp)
-
-        Card(colors = CardDefaults.cardColors(containerColor = cardColor), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("DRAWING TOOLS", color = Color.White, fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf("G-PEN", "PENCIL", "BRUSH", "ERASER").forEach { name ->
-                        val chosen = selectedTool == name
-                        if (chosen) Button(
-                            onClick = { selectedTool = name },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = background)
-                        ) { Text(name, fontSize = 9.sp) }
-                        else OutlinedButton(
-                            onClick = { selectedTool = name },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
-                        ) { Text(name, fontSize = 9.sp) }
-                    }
-                }
-                Text("Brush size · ${brushSize.toInt()} px", color = muted, fontSize = 11.sp)
-                Slider(value = brushSize, onValueChange = { brushSize = it }, valueRange = 1f..18f)
-                Text("COLOUR", color = muted, fontSize = 10.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf(
-                        "INK" to Color(0xFF111111),
-                        "CYAN" to Color(0xFF00AFC0),
-                        "RED" to Color(0xFFE53935),
-                        "BLUE" to Color(0xFF3157C8),
-                        "GREY" to Color(0xFF8A8A8A)
-                    ).forEach { (label, swatch) ->
-                        Button(
-                            onClick = { brushColor = swatch },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 1.dp, vertical = 7.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = swatch)
-                        ) { Text(label, color = Color.White, fontSize = 8.sp) }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            if (strokes.isNotEmpty()) {
-                                redoStrokes = redoStrokes + strokes.last()
-                                strokes = strokes.dropLast(1)
-                            }
-                        }, enabled = strokes.isNotEmpty(), modifier = Modifier.weight(1f)
-                    ) { Text("UNDO") }
-                    OutlinedButton(
-                        onClick = {
-                            if (redoStrokes.isNotEmpty()) {
-                                strokes = strokes + redoStrokes.last()
-                                redoStrokes = redoStrokes.dropLast(1)
-                            }
-                        }, enabled = redoStrokes.isNotEmpty(), modifier = Modifier.weight(1f)
-                    ) { Text("REDO") }
-                    OutlinedButton(
-                        onClick = {
-                            strokes = emptyList()
-                            redoStrokes = emptyList()
-                            livePoints = emptyList()
-                            status = "Page cleared."
-                        }, modifier = Modifier.weight(1f)
-                    ) { Text("CLEAR") }
-                }
+        Row(
+            modifier = Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            IconButton(onClick = { status = "Use the app navigation to leave Manga Studio." }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.ArrowBack, "Back", tint = Color.White)
             }
+            Column(Modifier.weight(1f)) {
+                Text("MANGA STUDIO", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 1.sp)
+                Text("STORY MODE • PAGE ${activePage.toString().padStart(2, '0')}", color = StudioCyan, fontSize = 9.sp)
+            }
+            IconButton(onClick = { showLayers = !showLayers }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Layers, "Layers", tint = StudioCyan)
+            }
+            IconButton(onClick = { undoStroke() }, enabled = strokes.isNotEmpty(), modifier = Modifier.size(30.dp)) {
+                Icon(Icons.Filled.Undo, "Undo", tint = Color.White)
+            }
+            IconButton(onClick = { redoStroke() }, enabled = redo.isNotEmpty(), modifier = Modifier.size(30.dp)) {
+                Icon(Icons.Filled.Redo, "Redo", tint = Color.White)
+            }
+            Button(
+                onClick = { exportPage() },
+                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = StudioAmber, contentColor = StudioBg),
+                shape = RoundedCornerShape(10.dp)
+            ) { Text("EXPORT", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = cardColor), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("PANEL LAYOUT", color = Color.White, fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf("ONE", "STACK", "GRID", "HERO").forEachIndexed { index, label ->
-                        val chosen = layout == index
-                        if (chosen) Button(
-                            onClick = { layout = index; customPanels = emptyList() },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(1.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = background)
-                        ) { Text(label, fontSize = 9.sp) }
-                        else OutlinedButton(
-                            onClick = { layout = index; customPanels = emptyList() },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(1.dp)
-                        ) { Text(label, fontSize = 9.sp) }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { splitVertical = true; splitLastPanel() }, modifier = Modifier.weight(1f)) { Text("SPLIT VERTICAL") }
-                    OutlinedButton(onClick = { splitVertical = false; splitLastPanel() }, modifier = Modifier.weight(1f)) { Text("SPLIT HORIZONTAL") }
-                }
-            }
-        }
-
-        Card(colors = CardDefaults.cardColors(containerColor = cardColor), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("LAYER STACK", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                    OutlinedButton(onClick = { addLayer() }) { Text("+ LAYER") }
-                }
-                layers.forEachIndexed { index, layer ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Button(
-                            onClick = { activeLayerId = layer.id },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = if (activeLayerId == layer.id) accent else Color(0xFF303038))
-                        ) { Text(layer.name, fontSize = 10.sp) }
-                        OutlinedButton(onClick = {
-                            layers = layers.map { if (it.id == layer.id) it.copy(visible = !it.visible) else it }
-                        }) { Text(if (layer.visible) "HIDE" else "SHOW", fontSize = 8.sp) }
-                        OutlinedButton(onClick = {
-                            layers = layers.map { if (it.id == layer.id) it.copy(locked = !it.locked) else it }
-                        }) { Text(if (layer.locked) "LOCKED" else "LOCK", fontSize = 8.sp) }
-                    }
-                    if (activeLayerId == layer.id) {
-                        Text("Opacity · ${(layer.opacity * 100).toInt()}%", color = muted, fontSize = 11.sp)
-                        Slider(value = layer.opacity, onValueChange = { value ->
-                            layers = layers.map { if (it.id == layer.id) it.copy(opacity = value) else it }
-                        }, valueRange = 0f..1f)
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            OutlinedButton(onClick = {
-                                val from = layers.indexOfFirst { it.id == layer.id }
-                                if (from > 0) {
-                                    val changed = layers.toMutableList()
-                                    val item = changed.removeAt(from)
-                                    changed.add(from - 1, item)
-                                    layers = changed
-                                }
-                            }, enabled = index > 0, modifier = Modifier.weight(1f)) { Text("MOVE UP") }
-                            OutlinedButton(onClick = {
-                                val from = layers.indexOfFirst { it.id == layer.id }
-                                if (from >= 0 && from < layers.lastIndex) {
-                                    val changed = layers.toMutableList()
-                                    val item = changed.removeAt(from)
-                                    changed.add(from + 1, item)
-                                    layers = changed
-                                }
-                            }, enabled = index < layers.lastIndex, modifier = Modifier.weight(1f)) { Text("MOVE DOWN") }
-                            OutlinedButton(onClick = {
-                                if (layers.size > 1) {
-                                    layers = layers.filterNot { it.id == layer.id }
-                                    strokes = strokes.filterNot { it.layerId == layer.id }
-                                    redoStrokes = redoStrokes.filterNot { it.layerId == layer.id }
-                                    activeLayerId = layers.first().id
-                                }
-                            }, enabled = layers.size > 1, modifier = Modifier.weight(1f)) { Text("DELETE") }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(
+                modifier = Modifier.width(64.dp).background(StudioSurface, RoundedCornerShape(16.dp)).padding(5.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                listOf("G-Pen", "Maru", "Inking", "Tone", "Text", "Panel", "Eraser").forEach { item ->
+                    val selected = tool == item
+                    Surface(
+                        onClick = {
+                            tool = item
+                            if (item == "Tone") toneEnabled = !toneEnabled
+                            if (item == "Text") showBubble = true
+                            if (item == "Panel") panelGuides = !panelGuides
+                        },
+                        color = if (selected) StudioCyan.copy(alpha = .16f) else Color.Transparent,
+                        shape = RoundedCornerShape(9.dp),
+                        modifier = Modifier.fillMaxWidth().border(
+                            if (selected) 1.dp else 0.dp,
+                            if (selected) StudioCyan else Color.Transparent,
+                            RoundedCornerShape(9.dp)
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                when (item) {
+                                    "G-Pen" -> "✒"
+                                    "Maru" -> "◉"
+                                    "Inking" -> "〰"
+                                    "Tone" -> "▦"
+                                    "Text" -> "T"
+                                    "Panel" -> "▱"
+                                    else -> "⌫"
+                                },
+                                color = if (selected) StudioCyan else Color.White,
+                                fontSize = 17.sp
+                            )
+                            Text(item, color = if (selected) StudioCyan else StudioMuted, fontSize = 8.sp)
                         }
                     }
                 }
             }
-        }
 
-        Card(colors = CardDefaults.cardColors(containerColor = cardColor), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("CANVAS ZOOM", color = Color.White, fontSize = 12.sp)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { setZoom(zoom - .2f) }, enabled = zoom > 1f, modifier = Modifier.weight(1f)) { Text("−") }
-                    Text("${(zoom * 100).toInt()}%", color = Color.White)
-                    OutlinedButton(onClick = { setZoom(zoom + .2f) }, enabled = zoom < 3f, modifier = Modifier.weight(1f)) { Text("+") }
-                    OutlinedButton(onClick = { setZoom(1f) }) { Text("FIT") }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("PAGE ${activePage.toString().padStart(2, '0')} / ${pageCount.toString().padStart(2, '0')}", color = StudioMuted, fontSize = 9.sp)
+                    Text("CANVAS • 1,400 × 1,900", color = StudioCyan, fontSize = 8.sp)
                 }
-                Slider(value = zoom, onValueChange = { setZoom(it) }, valueRange = 1f..3f)
-            }
-        }
-
-        Canvas(
-            modifier = Modifier.fillMaxWidth().height(560.dp)
-                .border(1.dp, accent.copy(alpha = .55f), RoundedCornerShape(12.dp))
-                .clip(RoundedCornerShape(12.dp))
-                .graphicsLayer { scaleX = zoom; scaleY = zoom }
-                .onSizeChanged { canvasSize = it }
-                .pointerInput(selectedTool, activeLayerId, layers, layout, customPanels) {
-                    detectDragGestures(
-                        onDragStart = { point ->
-                            if (layers.firstOrNull { it.id == activeLayerId }?.locked == true) {
-                                livePoints = emptyList()
-                                status = "Unlock the active layer before drawing."
-                            } else {
-                                val frames = studioPanels(layout, size.width.toFloat(), size.height.toFloat(), customPanels)
-                                liveClip = frames.firstOrNull { it.contains(point) }
-                                    ?: Rect(0f, 0f, size.width.toFloat(), size.height.toFloat())
-                                livePoints = listOf(point)
-                            }
-                        },
-                        onDrag = { change, _ ->
-                            if (layers.firstOrNull { it.id == activeLayerId }?.locked != true) {
-                                livePoints = livePoints + change.position
-                                change.consume()
-                            }
-                        },
-                        onDragEnd = {
-                            if (livePoints.isNotEmpty()) {
-                                strokes = strokes + StudioStroke(
-                                    points = livePoints,
-                                    color = brushColor,
-                                    width = if (selectedTool == "ERASER") brushSize * 3f else brushSize,
-                                    layerId = activeLayerId,
-                                    clip = liveClip,
-                                    eraser = selectedTool == "ERASER"
+                Box(
+                    modifier = Modifier.fillMaxWidth().aspectRatio(0.68f)
+                        .background(Color.White, RoundedCornerShape(4.dp))
+                        .border(1.dp, StudioCyan.copy(alpha = .5f), RoundedCornerShape(4.dp))
+                ) {
+                    Canvas(
+                        modifier = Modifier.fillMaxSize().padding(8.dp)
+                            .pointerInput(tool, brushSize, inkColor, opacity) {
+                                detectDragGestures(
+                                    onDragStart = { point -> livePoints = listOf(point) },
+                                    onDrag = { change, _ ->
+                                        livePoints = livePoints + change.position
+                                        change.consume()
+                                    },
+                                    onDragEnd = {
+                                        if (livePoints.isNotEmpty()) {
+                                            strokes = strokes + NewStudioStroke(
+                                                livePoints,
+                                                inkColor.copy(alpha = opacity),
+                                                brushSize,
+                                                tool == "Eraser"
+                                            )
+                                            redo = emptyList()
+                                        }
+                                        livePoints = emptyList()
+                                    },
+                                    onDragCancel = { livePoints = emptyList() }
                                 )
-                                redoStrokes = emptyList()
                             }
-                            livePoints = emptyList()
-                        },
-                        onDragCancel = { livePoints = emptyList() }
-                    )
+                    ) {
+                        val pageBorder = Color(0xFF24242B)
+                        drawRect(pageBorder, style = Stroke(width = 2.dp.toPx()))
+                        val panels = listOf(
+                            Rect(size.width * .04f, size.height * .04f, size.width * .96f, size.height * .34f),
+                            Rect(size.width * .04f, size.height * .37f, size.width * .48f, size.height * .64f),
+                            Rect(size.width * .52f, size.height * .37f, size.width * .96f, size.height * .64f),
+                            Rect(size.width * .04f, size.height * .67f, size.width * .96f, size.height * .96f)
+                        )
+                        panels.forEachIndexed { index, panel ->
+                            drawRect(Color(0xFF202027), panel.topLeft, androidx.compose.ui.geometry.Size(panel.width, panel.height), style = Stroke(width = 2.dp.toPx()))
+                            if (index == 0) {
+                                drawLine(Color(0xFF22222A), Offset(panel.left + 12, panel.bottom - 10), Offset(panel.right - 8, panel.top + 12), 1.dp.toPx())
+                                drawLine(Color(0xFF22222A), Offset(panel.left + 20, panel.bottom - 8), Offset(panel.right - 4, panel.top + 25), 1.dp.toPx())
+                            }
+                        }
+                        if (panelGuides) {
+                            drawRect(StudioCyan.copy(alpha = .28f), panels[2].topLeft, androidx.compose.ui.geometry.Size(panels[2].width, panels[2].height), style = Stroke(width = 1.dp.toPx()))
+                        }
+                        if (toneEnabled) {
+                            for (x in 0..24) for (y in 0..38) {
+                                drawCircle(Color(0xFF777782).copy(alpha = .22f), 0.7.dp.toPx(), Offset(size.width * x / 24f, size.height * y / 38f))
+                            }
+                        }
+                        (strokes + if (livePoints.isNotEmpty()) listOf(NewStudioStroke(livePoints, inkColor, brushSize, tool == "Eraser")) else emptyList()).forEach { stroke ->
+                            if (stroke.points.isNotEmpty()) {
+                                val path = Path().apply {
+                                    moveTo(stroke.points.first().x, stroke.points.first().y)
+                                    stroke.points.drop(1).forEach { lineTo(it.x, it.y) }
+                                }
+                                drawPath(
+                                    path,
+                                    if (stroke.eraser) Color.White else stroke.color,
+                                    style = Stroke(width = stroke.width.dp.toPx(), cap = StrokeCap.Round)
+                                )
+                            }
+                        }
+                    }
+                    if (showBubble) {
+                        Surface(
+                            color = Color.White,
+                            contentColor = Color.Black,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.align(Alignment.Center).padding(22.dp)
+                        ) {
+                            Text("What a move!", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("PANEL 03 • TONE 45%", color = StudioCyan, fontSize = 7.sp, modifier = Modifier.background(StudioBg.copy(alpha = .85f), RoundedCornerShape(5.dp)).padding(4.dp))
+                        Text("1-POINT GUIDE", color = StudioViolet, fontSize = 7.sp, modifier = Modifier.background(StudioBg.copy(alpha = .85f), RoundedCornerShape(5.dp)).padding(4.dp))
+                    }
                 }
-        ) {
-            drawRect(Color.White)
-            val frames = studioPanels(layout, size.width, size.height, customPanels)
-            frames.forEach { frame ->
-                drawRect(Color(0xFF202024), topLeft = Offset(frame.left, frame.top),
-                    size = androidx.compose.ui.geometry.Size(frame.width, frame.height),
-                    style = Stroke(width = 3.dp.toPx()))
-            }
-            strokes.forEach { stroke ->
-                if (stroke.layerId in visibleIds) {
-                    val opacity = layers.firstOrNull { it.id == stroke.layerId }?.opacity ?: 1f
-                    drawStudioStroke(stroke, opacity, density)
+                Row(
+                    Modifier.fillMaxWidth().background(StudioSurface, RoundedCornerShape(12.dp)).padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.AutoAwesome, null, tint = StudioViolet, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("V-01 • CREATIVE ASSISTANT", color = StudioViolet, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text("Need speedlines here?", color = Color.White, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = { status = "V-01 suggestions are a preview in this build." }) { Text("IDEAS", color = StudioCyan, fontSize = 9.sp) }
                 }
-            }
-            if (livePoints.isNotEmpty() && activeLayerId in visibleIds) {
-                drawStudioStroke(
-                    StudioStroke(livePoints, brushColor,
-                        if (selectedTool == "ERASER") brushSize * 3f else brushSize,
-                        activeLayerId, liveClip, selectedTool == "ERASER"),
-                    activeLayer.opacity,
-                    density
-                )
             }
         }
 
-        Button(
-            onClick = { savePage() },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = background)
-        ) { Text("SAVE PAGE TO GALLERY") }
-        Text(status, color = muted, fontSize = 11.sp)
-        Text("Draw with pen, pencil, brush or eraser. Undo and redo strokes, manage layers, split panels and export your page.", color = muted, fontSize = 11.sp)
-        Spacer(Modifier.height(4.dp))
+        if (showLayers) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                colors = CardDefaults.cardColors(containerColor = StudioSurface2),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("LAYER STACK", color = StudioCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Layer 3: Inks  •  Visible  •  100%", color = Color.White, fontSize = 10.sp)
+                    Text("Layer 2: Rough  •  Visible  •  65%", color = StudioMuted, fontSize = 10.sp)
+                    Text("Layer 1: Paper  •  Locked", color = StudioMuted, fontSize = 10.sp)
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)
+                .background(StudioSurface, RoundedCornerShape(15.dp)).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Brushes", "Tones", "Speech & Text", "Layers", "Asset Vault").forEach { tab ->
+                    val selected = activeTab == tab
+                    TextButton(
+                        onClick = { activeTab = tab },
+                        colors = ButtonDefaults.textButtonColors(contentColor = if (selected) StudioCyan else StudioMuted),
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) { Text(tab, fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
+                }
+            }
+            when (activeTab) {
+                "Brushes" -> AssetChips(listOf("G-Pen", "Maru Pen", "Soft Brush", "Inking"), tool) { tool = it }
+                "Tones" -> AssetChips(listOf("Dots 20%", "Dots 45%", "Speedlines", "Impact"), "Dots 45%") { toneEnabled = true; status = "Tone asset selected: $it" }
+                "Speech & Text" -> AssetChips(listOf("Round Bubble", "Shout Bubble", "Caption", "SFX Stamp"), "") { showBubble = true; status = "Speech asset selected: $it" }
+                "Layers" -> AssetChips(listOf("Layer 3: Inks", "Layer 2: Rough", "+ New Layer"), "Layer 3: Inks") { showLayers = true }
+                else -> AssetChips(listOf("Speedlines", "KABOOM!", "ZING!", "Expressions"), "") { status = "Asset selected: $it" }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            StudioSlider("STABILIZER", stabilizer, { stabilizer = it }, " ${(stabilizer * 100).toInt()}%", 0f, 1f)
+            StudioSlider("BRUSH SIZE", brushSize, { brushSize = it }, " ${brushSize.toInt()} px", 1f, 32f)
+            StudioSlider("OPACITY", opacity, { opacity = it }, " ${(opacity * 100).toInt()}%", 0f, 1f)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("INK", color = StudioMuted, fontSize = 8.sp)
+                listOf(Color(0xFF17171B), StudioCyan, StudioViolet, StudioAmber, Color(0xFFE5484D)).forEach { color ->
+                    Surface(
+                        onClick = { inkColor = color },
+                        color = color,
+                        shape = CircleShape,
+                        modifier = Modifier.size(18.dp).border(if (inkColor == color) 2.dp else 0.dp, Color.White, CircleShape)
+                    ) {}
+                }
+                Spacer(Modifier.weight(1f))
+                Text(status, color = StudioMuted, fontSize = 8.sp, maxLines = 1)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().background(StudioSurface).horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            for (page in 1..pageCount) {
+                val selected = page == activePage
+                TextButton(
+                    onClick = { activePage = page; status = "Story Mode • Page ${page.toString().padStart(2, '0')}" },
+                    colors = ButtonDefaults.textButtonColors(contentColor = if (selected) StudioCyan else StudioMuted)
+                ) { Text(if (selected) "[Page $page]" else "Page $page", fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
+            }
+            TextButton(onClick = { pageCount += 1; activePage = pageCount; strokes = emptyList(); redo = emptyList() }) {
+                Text("+ ADD PAGE", color = StudioAmber, fontSize = 9.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssetChips(items: List<String>, selected: String, onClick: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        items.forEach { item ->
+            Surface(
+                onClick = { onClick(item) },
+                color = if (item == selected) StudioCyan.copy(alpha = .14f) else StudioSurface2,
+                shape = RoundedCornerShape(9.dp),
+                modifier = Modifier.border(1.dp, if (item == selected) StudioCyan else Color.Transparent, RoundedCornerShape(9.dp))
+            ) {
+                Text(item, color = if (item == selected) StudioCyan else Color.White, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioSlider(label: String, value: Float, onChange: (Float) -> Unit, suffix: String, min: Float, max: Float) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = StudioMuted, fontSize = 8.sp, modifier = Modifier.width(82.dp))
+        Slider(value = value, onValueChange = onChange, valueRange = min..max, modifier = Modifier.weight(1f))
+        Text(suffix, color = Color.White, fontSize = 8.sp, modifier = Modifier.width(42.dp))
     }
 }
