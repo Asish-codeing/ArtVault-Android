@@ -27,7 +27,8 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
     var messages by remember { mutableStateOf<List<TeamMessageItem>>(emptyList()) }
     var matches by remember { mutableStateOf<List<TeamMatchItem>>(emptyList()) }
     var logs by remember { mutableStateOf<List<TeamActivityItem>>(emptyList()) }
-    var selectedId by remember { mutableStateOf<Long?>(null) }\n    var selectedChannel by remember(selectedId) { mutableStateOf("general") }
+    var selectedId by remember { mutableStateOf<Long?>(null) }
+    var selectedChannel by remember(selectedId) { mutableStateOf("general") }
     var name by remember { mutableStateOf("") }; var description by remember { mutableStateOf("") }
     var inviteId by remember { mutableStateOf("") }; var chat by remember { mutableStateOf("") }
     var opponent by remember { mutableStateOf("") }; var result by remember { mutableStateOf("WIN") }
@@ -176,10 +177,24 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                 team = selected,
                 username = username,
                 messages = messages,
+                channel = selectedChannel,
+                onChannelChange = { next ->
+                    selectedChannel = next
+                    scope.launch { messages = try { ApiClient.api.teamMessages(selected.id, next) } catch (_: Exception) { emptyList() } }
+                },
                 canSend = canSendTeamMessage,
                 onSend = { body ->
-                    ApiClient.api.sendTeamMessage(selected.id, TeamMessageRequest(body))
-                    messages = ApiClient.api.teamMessages(selected.id)
+                    ApiClient.api.sendTeamMessage(selected.id, TeamMessageRequest(body, selectedChannel))
+                    messages = ApiClient.api.teamMessages(selected.id, selectedChannel)
+                },
+                onToggleReaction = { messageId, emoji ->
+                    ApiClient.api.toggleTeamMessageReaction(selected.id, messageId, TeamReactionRequest(emoji))
+                    messages = ApiClient.api.teamMessages(selected.id, selectedChannel)
+                },
+                onLoadThread = { parentId -> ApiClient.api.teamMessages(selected.id, selectedChannel, parentId) },
+                onSendThread = { parentId, body ->
+                    ApiClient.api.sendTeamMessage(selected.id, TeamMessageRequest(body, selectedChannel, parentId))
+                    messages = ApiClient.api.teamMessages(selected.id, selectedChannel)
                 },
                 onNotice = onNotice
             )
