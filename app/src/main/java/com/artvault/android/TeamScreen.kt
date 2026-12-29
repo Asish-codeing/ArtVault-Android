@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artvault.android.data.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -50,6 +51,21 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
         finally{busy=false}
     } }
     LaunchedEffect(Unit){refresh()}
+
+    // Near-live message sync using the existing authenticated team-message endpoint.
+    // This keeps the chat fresh without introducing a new socket dependency.
+    LaunchedEffect(selectedId) {
+        val teamId = selectedId ?: return@LaunchedEffect
+        while (true) {
+            delay(4_000)
+            try {
+                val latest = ApiClient.api.teamMessages(teamId)
+                if (selectedId == teamId && latest != messages) messages = latest
+            } catch (_: Exception) {
+                // Keep the last visible messages during temporary network interruptions.
+            }
+        }
+    }
 
     Column(Modifier.fillMaxWidth().padding(bottom=20.dp)) {
         Text("TEAM COMMAND",color=Color(0xFFC9B6E8),fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp)
@@ -153,37 +169,20 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
                     if(admin)OutlinedButton(onClick={scope.launch{try{ApiClient.api.deleteTeam(selected.id);selectedId=null;refresh();onNotice("Team deleted.")}catch(e:Exception){onNotice("Team deletion failed.")}}},modifier=Modifier.fillMaxWidth()){Text("DELETE TEAM")}
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=Alignment.CenterVertically) {
-                Text("TEAM CHAT",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold,fontSize=17.sp)
-                TextButton(onClick={scope.launch{try{messages=ApiClient.api.teamMessages(selected.id)}catch(e:Exception){onNotice("Team chat could not be refreshed.")}}}) { Text("OPEN / REFRESH") }
-            }
-            Text("${selected.name} · Private group conversation", color=Color(0xFFA8A4AE), fontSize=11.sp)
-            if (messages.isEmpty()) Text("No messages yet. Start the conversation below if you are a team member.", color=Color(0xFFA8A4AE), fontSize=12.sp)
-            messages.takeLast(40).forEach{ message ->
-                val mine=message.sender.equals(username,true)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start) {
-                    Card(
-                        modifier=Modifier.widthIn(max=300.dp).padding(vertical=3.dp),
-                        shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp,bottomStart=if(mine)16.dp else 4.dp,bottomEnd=if(mine)4.dp else 16.dp),
-                        colors=CardDefaults.cardColors(containerColor=if(mine)Color(0xFF332644) else Color(0xFF242329))
-                    ) {
-                        Column(Modifier.padding(horizontal=12.dp,vertical=8.dp)) {
-                            if(!mine) Text(message.sender,color=Color(0xFFD1B8F4),fontSize=10.sp,fontWeight=FontWeight.Bold)
-                            Text(message.body,color=Color.White,fontSize=13.sp)
-                            Text(message.createdAt?.replace("T"," ")?.take(16) ?: "",color=Color(0xFFAAA5B0),fontSize=9.sp,modifier=Modifier.align(Alignment.End))
-                        }
-                    }
-                }
-            }
             val canSendTeamMessage = isSuperAdmin ||
                 selected.leader.equals(username, true) ||
                 selected.members.any { it.username.equals(username, true) }
-            if (canSendTeamMessage) {
-                OutlinedTextField(chat,{chat=it},label={Text("Message")},modifier=Modifier.fillMaxWidth())
-                Button(onClick={scope.launch{try{ApiClient.api.sendTeamMessage(selected.id,TeamMessageRequest(chat));chat="";messages=ApiClient.api.teamMessages(selected.id)}catch(e:Exception){onNotice("Message could not be sent.")}}},enabled=chat.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("SEND")}
-            } else {
-                Text("ADMIN READ-ONLY · You can review this team chat but cannot send messages.",color=Color(0xFFA8A4AE),fontSize=11.sp)
-            }
+            TeamChatPro(
+                team = selected,
+                username = username,
+                messages = messages,
+                canSend = canSendTeamMessage,
+                onSend = { body ->
+                    ApiClient.api.sendTeamMessage(selected.id, TeamMessageRequest(body))
+                    messages = ApiClient.api.teamMessages(selected.id)
+                },
+                onNotice = onNotice
+            )
             Text("MATCH HISTORY",color=Color(0xFFE2D8F0),fontWeight=FontWeight.Bold)
             matches.forEach{Text("${it.result} vs ${it.opponent} · ${it.points} pts",color=Color.White,fontSize=12.sp)}
             if(manager){
