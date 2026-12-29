@@ -35,6 +35,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -89,6 +90,7 @@ internal fun AiCompanionOverlay() {
     var draft by remember { mutableStateOf("") }
     var isOpen by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
+    var confirmClearHistory by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
@@ -397,9 +399,32 @@ internal fun AiCompanionOverlay() {
                     ) {
                         TextButton(
                             enabled = messages.isNotEmpty() && !sending,
-                            onClick = { messages = emptyList() }
+                            onClick = { confirmClearHistory = true }
                         ) { Text("CLEAR CHAT", color = Color(0xFFA8A4AE), fontSize = 10.sp) }
                         Text("CHAT HISTORY SAVED ON THIS DEVICE", color = Color(0xFF77777F), fontSize = 8.sp)
+                    }
+                    if (confirmClearHistory) {
+                        AlertDialog(
+                            onDismissRequest = { confirmClearHistory = false },
+                            title = { Text("Clear conversation?") },
+                            text = { Text("This will erase the saved V-01 conversation from this device. This action cannot be undone.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    messages = emptyList()
+                                    confirmClearHistory = false
+                                }) {
+                                    Text("CLEAR HISTORY", color = Color(0xFFFF5E3A))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { confirmClearHistory = false }) {
+                                    Text("KEEP CHAT", color = Color(0xFF00F0FF))
+                                }
+                            },
+                            containerColor = Color(0xFF14141E),
+                            titleContentColor = Color(0xFFF4F4F5),
+                            textContentColor = Color(0xFFA8A4AE)
+                        )
                     }
                 }
             }
