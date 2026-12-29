@@ -141,14 +141,14 @@ import java.io.IOException
 private val Ink = Color(0xFF08080C)
 private val Panel = Color(0xFF14141E)
 private val CyberCyan = Color(0xFF00F0FF)
-private val Gold = Color(0xFFF0EDF5)
+private val Gold = Color(0xFFF4F4F5)
 private val HomeCyan = Color(0xFF00F0FF)
-private val ExploreCyan = Color(0xFFB8F7FF)
-private val GalleryAmber = Color(0xFFFFB36B)
-private val ChallengeAmber = Color(0xFFFFB36B)
+private val ExploreCyan = Color(0xFF00F0FF)
+private val GalleryAmber = Color(0xFFFF5E3A)
+private val ChallengeAmber = Color(0xFFFF5E3A)
 private val StudioNeutral = Color(0xFF9999A2)
-private val ProfileHighlight = Color(0xFFB8F7FF)
-private val Muted = Color(0xFFA8A4AE)
+private val ProfileHighlight = Color(0xFF00F0FF)
+private val Muted = Color(0xFF9999A2)
 
 private data class MangaStroke(
     val points: List<Offset>,
