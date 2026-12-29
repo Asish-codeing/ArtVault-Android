@@ -58,9 +58,9 @@ internal fun TeamScreen(username: String, role: String, isSuperAdmin: Boolean, o
     } }
     LaunchedEffect(Unit){refresh()}
 
-    // Near-live message sync using the existing authenticated team-message endpoint.
+    // Polling remains as a fallback if the SSE connection is unavailable.\n    // Near-live message sync using the existing authenticated team-message endpoint.
     // This keeps the chat fresh without introducing a new socket dependency.
-    LaunchedEffect(selectedId) {
+    DisposableEffect(selectedId, selectedChannel) {\n        val teamId = selectedId\n        if (teamId == null) return@DisposableEffect onDispose { }\n        val stream = ApiClient.observeTeamMessages(teamId, selectedChannel) {\n            scope.launch {\n                delay(250)\n                if (selectedId == teamId) {\n                    try { messages = ApiClient.api.teamMessages(teamId, selectedChannel) } catch (_: Exception) { }\n                }\n            }\n        }\n        onDispose { stream.cancel() }\n    }\n\n    LaunchedEffect(selectedId) {
         val teamId = selectedId ?: return@LaunchedEffect
         while (true) {
             delay(4_000)
